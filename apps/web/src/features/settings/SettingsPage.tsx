@@ -10,16 +10,12 @@ type PreferenceKey = keyof Omit<UserPreferences, 'updatedAt'>;
 
 export function SettingsPage({
   preferences,
-  compactMode,
   onPreferencesChange,
-  onCompactModeChange,
   profileId,
   onLogout,
 }: {
   preferences: UserPreferences;
-  compactMode: boolean;
   onPreferencesChange: (changes: Partial<UserPreferences>) => Promise<void>;
-  onCompactModeChange: (enabled: boolean) => void;
   profileId: string;
   onLogout: () => void;
 }) {
@@ -148,19 +144,37 @@ export function SettingsPage({
   return (
     <div className="page-stack settings-page">
       <PageHeader
-        eyebrow="YOUR ACCOUNT, YOUR CHOICES"
+        eyebrow="ACCOUNT CONTROL"
         title="Settings"
-        description="Manage reminders, accessibility, account security, and your profile visibility."
+        description="A clear, considered place to manage your CampusOS account."
+        action={
+          <span className="settings-private-badge">
+            <Icon name="lock" size={14} />
+            Private workspace
+          </span>
+        }
       />
       {formError && <div className="inline-error" role="alert">{formError}</div>}
       {notice && <div className="save-confirmation" role="status"><Icon name="check" size={16} /> {notice}</div>}
 
+      <nav className="settings-jump-nav" aria-label="Settings sections">
+        <a href="#settings-reminders"><Icon name="bell" size={15} /> Reminders</a>
+        <a href="#settings-privacy"><Icon name="profile" size={15} /> Privacy</a>
+        <a href="#settings-security"><Icon name="lock" size={15} /> Security</a>
+        <a href="#settings-support"><Icon name="message" size={15} /> Help & feedback</a>
+      </nav>
+
       <div className="settings-layout">
         <div className="settings-groups">
-          <section className="surface-card settings-card">
+          <section id="settings-reminders" className="surface-card settings-card settings-section-card">
             <div className="settings-heading">
               <span className="settings-icon settings-icon-blue"><Icon name="bell" size={19} /></span>
-              <div><h2>Reminders</h2><p>Choose which saved academic details appear in the in-app reminder panel.</p></div>
+              <div className="settings-heading-copy">
+                <span className="settings-section-kicker">STAY IN THE LOOP</span>
+                <h2>Reminders</h2>
+                <p>Choose what appears in your in-app reminder panel.</p>
+              </div>
+              <span className="settings-section-tag">IN-APP</span>
             </div>
             <SettingToggle
               title="Assignment reminders"
@@ -183,33 +197,17 @@ export function SettingsPage({
             <p className="settings-footnote">These are in-app reminders based on your saved data; CampusOS does not send push notifications or email alerts.</p>
           </section>
 
-          <section className="surface-card settings-card">
-            <div className="settings-heading">
-              <span className="settings-icon settings-icon-royal"><Icon name="sparkle" size={19} /></span>
-              <div><h2>Appearance & accessibility</h2><p>Keep the workspace comfortable to read and navigate.</p></div>
-            </div>
-            <div className="settings-static-row">
-              <span><strong>Colour theme</strong><small>Electric Blue · Midnight Navy</small></span>
-              <span className="theme-swatch"><i /><i /><i /></span>
-            </div>
-            <SettingToggle
-              title="Compact spacing"
-              description="Tighten card and list spacing on this browser."
-              checked={compactMode}
-              onChange={onCompactModeChange}
-            />
-            <SettingToggle
-              title="Reduce motion"
-              description="Limit nonessential transitions throughout the interface."
-              checked={preferences.reducedMotion}
-              onChange={(value) => void updatePreference('reducedMotion', value)}
-            />
-          </section>
-
-          <section className="surface-card settings-card">
+          <section id="settings-privacy" className="surface-card settings-card settings-section-card">
             <div className="settings-heading">
               <span className="settings-icon settings-icon-blue"><Icon name="profile" size={19} /></span>
-              <div><h2>Profile visibility</h2><p>Control whether a limited public profile can be viewed by link.</p></div>
+              <div className="settings-heading-copy">
+                <span className="settings-section-kicker">YOUR PROFILE</span>
+                <h2>Profile visibility</h2>
+                <p>Choose whether a limited profile can be viewed by link.</p>
+              </div>
+              <span className={`settings-section-tag ${preferences.shareProfile ? 'settings-tag-shared' : ''}`}>
+                {preferences.shareProfile ? 'SHARED' : 'PRIVATE'}
+              </span>
             </div>
             <SettingToggle
               title="Share public profile"
@@ -217,37 +215,51 @@ export function SettingsPage({
               checked={preferences.shareProfile}
               onChange={(value) => void updatePreference('shareProfile', value)}
             />
-            {preferences.shareProfile && <button type="button" className="button button-quiet" onClick={() => void copyProfileLink()}><Icon name="copy" size={15} /> Copy public profile link</button>}
+            {preferences.shareProfile && (
+              <button type="button" className="button button-quiet settings-copy-link" onClick={() => void copyProfileLink()}>
+                <Icon name="copy" size={15} /> Copy public profile link
+              </button>
+            )}
           </section>
 
-          <section className="surface-card settings-card">
+          <section id="settings-security" className="surface-card settings-card settings-section-card">
             <div className="settings-heading">
               <span className="settings-icon settings-icon-royal"><Icon name="lock" size={19} /></span>
-              <div><h2>Password & sessions</h2><p>Change your password or sign out devices you no longer use.</p></div>
+              <div className="settings-heading-copy">
+                <span className="settings-section-kicker">ACCOUNT SECURITY</span>
+                <h2>Password & sessions</h2>
+                <p>Keep your password current and review signed-in devices.</p>
+              </div>
             </div>
             {passwordError && <div className="inline-error" role="alert">{passwordError}</div>}
-            <form className="settings-password-form" onSubmit={(event) => void changePassword(event)}>
-              <label className="field"><span>Current password</span><input type="password" autoComplete="current-password" required maxLength={128} value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} /></label>
-              <label className="field"><span>New password</span><input type="password" autoComplete="new-password" required minLength={12} maxLength={128} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} /><small>At least 12 characters.</small></label>
-              <label className="field"><span>Confirm new password</span><input type="password" autoComplete="new-password" required minLength={12} maxLength={128} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} /></label>
-              <button type="submit" className="button button-secondary" disabled={saving}>{saving ? 'Updating…' : 'Change password'}</button>
-            </form>
-            <div className="settings-session-list">
-              <div className="settings-subheading"><strong>Active sessions</strong><span>{sessions.length}</span></div>
-              {loading ? <p className="settings-footnote">Loading sessions…</p> : sessions.length ? sessions.map((session) => (
-                <div className="settings-session-row" key={session.id}>
-                  <span className="session-device-icon"><Icon name="monitor" size={17} /></span>
-                  <span className="session-device-copy"><strong>{session.userAgent || 'Unknown browser'}{session.current && <em>THIS DEVICE</em>}</strong><small>{session.remoteAddress || 'Address unavailable'} · Signed in {new Date(session.createdAt).toLocaleString()}</small></span>
-                  <button type="button" className="button button-quiet" disabled={saving} onClick={() => void revokeSession(session)}>Sign out</button>
-                </div>
-              )) : <p className="settings-footnote">No active sessions found.</p>}
+            <div className="settings-security-grid">
+              <form className="settings-password-form" onSubmit={(event) => void changePassword(event)}>
+                <label className="field"><span>Current password</span><input type="password" autoComplete="current-password" required maxLength={128} value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} /></label>
+                <label className="field"><span>New password</span><input type="password" autoComplete="new-password" required minLength={12} maxLength={128} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} /><small>At least 12 characters.</small></label>
+                <label className="field"><span>Confirm new password</span><input type="password" autoComplete="new-password" required minLength={12} maxLength={128} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} /></label>
+                <button type="submit" className="button button-secondary" disabled={saving}>{saving ? 'Updating…' : 'Change password'}</button>
+              </form>
+              <div className="settings-session-list">
+                <div className="settings-subheading"><strong>Active sessions</strong><span>{loading ? '…' : sessions.length}</span></div>
+                {loading ? <p className="settings-footnote">Loading signed-in devices…</p> : sessions.length ? sessions.map((session) => (
+                  <div className="settings-session-row" key={session.id}>
+                    <span className="session-device-icon"><Icon name="monitor" size={17} /></span>
+                    <span className="session-device-copy"><strong>{session.userAgent || 'Unknown browser'}{session.current && <em>THIS DEVICE</em>}</strong><small>{session.remoteAddress || 'Address unavailable'} · Signed in {new Date(session.createdAt).toLocaleString()}</small></span>
+                    <button type="button" className="button button-quiet" disabled={saving} onClick={() => void revokeSession(session)} aria-label={`Sign out ${session.current ? 'this device' : 'session'}`}>Sign out</button>
+                  </div>
+                )) : <p className="settings-footnote">No active sessions found.</p>}
+              </div>
             </div>
           </section>
 
-          <section className="surface-card settings-card">
+          <section id="settings-support" className="surface-card settings-card settings-section-card">
             <div className="settings-heading">
               <span className="settings-icon settings-icon-sage"><Icon name="message" size={19} /></span>
-              <div><h2>Help & feedback</h2><p>Save a support request, report an issue, or share product feedback.</p></div>
+              <div className="settings-heading-copy">
+                <span className="settings-section-kicker">WE’RE LISTENING</span>
+                <h2>Help & feedback</h2>
+                <p>Leave a note for your own records or share product feedback.</p>
+              </div>
             </div>
             <form className="settings-feedback-form" onSubmit={(event) => void submitFeedback(event)}>
               <label className="field"><span>Message type</span><select value={feedbackKind} onChange={(event) => setFeedbackKind(event.target.value as FeedbackKind)}><option value="help">Help request</option><option value="issue">Report a problem</option><option value="feedback">Product feedback</option></select></label>
@@ -267,14 +279,22 @@ export function SettingsPage({
         </div>
 
         <aside className="surface-card settings-side-card">
-          <span className="settings-side-art"><Icon name="moon" size={22} /></span>
-          <p className="eyebrow">YOUR STUDY RHYTHM</p>
-          <h2>Find a pace that feels like yours.</h2>
-          <p>Your private academic workspace is stored with your CampusOS account.</p>
+          <div className="settings-side-top">
+            <span className="settings-side-art"><Icon name="lock" size={20} /></span>
+            <span className="settings-account-state"><i /> ACCOUNT ACTIVE</span>
+          </div>
+          <p className="eyebrow">YOUR CAMPUSOS ACCOUNT</p>
+          <h2>Thoughtful control, without the noise.</h2>
+          <p>Your academic workspace and preferences stay connected to your account.</p>
+          <div className="settings-account-summary">
+            <div><span>Reminders enabled</span><strong>{Number(preferences.assignmentNotifications) + Number(preferences.timetableNotifications) + Number(preferences.accountNotifications)} <small>of 3</small></strong></div>
+            <div><span>Active sessions</span><strong>{loading ? '…' : sessions.length}</strong></div>
+            <div><span>Profile visibility</span><strong>{preferences.shareProfile ? 'Shared' : 'Private'}</strong></div>
+          </div>
           <button type="button" className="button button-danger button-full" onClick={onLogout}>
             <Icon name="logout" size={16} /> Sign out of this device
           </button>
-          <span className="local-only-caption">Settings sync to your account unless marked for this browser.</span>
+          <span className="local-only-caption">You can sign back in to continue where you left off.</span>
         </aside>
       </div>
     </div>

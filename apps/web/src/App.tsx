@@ -54,7 +54,7 @@ export default function App() {
   const [apiStatus, setApiStatus] = useState<ApiStatus>('loading');
   const [apiError, setApiError] = useState('');
   const [pendingQuickAction, setPendingQuickAction] = useState<SectionId | null>(null);
-  const [preferences, setPreferences] = useState<LocalPreferences>({
+  const [preferences] = useState<LocalPreferences>({
     compactMode: window.localStorage.getItem('campusos-compact-mode') === 'true',
   });
   const [userPreferences, setUserPreferences] = useState<UserPreferences>({
@@ -320,9 +320,7 @@ export default function App() {
       page = (
         <SettingsPage
           preferences={userPreferences}
-          compactMode={preferences.compactMode}
           onPreferencesChange={updateUserPreferences}
-          onCompactModeChange={(compactMode) => setPreferences({ compactMode })}
           profileId={profile.id}
           onLogout={() => void handleLogout()}
         />
