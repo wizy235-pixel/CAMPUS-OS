@@ -135,7 +135,7 @@ authRouter.post('/register', async (request, response) => {
         session.tokenHash,
         session.expiresAt,
         request.get('user-agent')?.slice(0, 256) ?? '',
-        request.socket.remoteAddress ?? null,
+        request.ip ?? null,
       ],
     );
     await client.query('COMMIT');
@@ -165,7 +165,7 @@ authRouter.post('/login', async (request, response) => {
   }
 
   const { email, password } = parsed.data;
-  const remoteAddress = request.socket.remoteAddress ?? '::1';
+  const remoteAddress = request.ip ?? '::1';
   const attempts = await pool.query<{ attempts: number }>(
     `INSERT INTO auth_login_attempts
        (email, remote_address, window_started_at, attempts)

@@ -2,8 +2,8 @@ import { app } from './app.js';
 import { config } from './config/env.js';
 import { pool } from './db/pool.js';
 
-const server = app.listen(config.API_PORT, '127.0.0.1', () => {
-  console.info(`CampusOS API listening on http://127.0.0.1:${config.API_PORT}`);
+const server = app.listen(config.API_PORT, '0.0.0.0', () => {
+  console.info(`CampusOS server listening on port ${config.API_PORT}`);
 });
 
 const shutdown = (signal: NodeJS.Signals) => {

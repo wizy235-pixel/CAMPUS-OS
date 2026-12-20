@@ -1,14 +1,15 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import type { NextFunction, Request, Response } from 'express';
 import { raw, Router } from 'express';
 import { z } from 'zod';
 import { authenticatedUserId, requireAuth } from '../middleware/auth.js';
 import { pool } from '../db/pool.js';
 import { sendValidationError } from '../http/validation.js';
-import { config } from '../config/env.js';
+import {
+  deletePrivateDocument,
+  readPrivateDocument,
+  storePrivateDocument,
+} from '../storage/privateDocuments.js';
 
 const profilePatchSchema = z
   .object({
@@ -65,10 +66,6 @@ const profileSelect = `
 const allowedMediaTypes = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
 const imageMediaTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const uploadLimit = 10 * 1024 * 1024;
-const storageDirectory = resolve(
-  fileURLToPath(new URL('../../../..', import.meta.url)),
-  config.PRIVATE_STORAGE_DIR,
-);
 
 export const profileRouter = Router();
 
@@ -208,9 +205,7 @@ profileRouter.put(
 
     const userId = authenticatedUserId(request);
     const storageKey = randomUUID();
-    const storagePath = resolve(storageDirectory, storageKey);
-    await mkdir(storageDirectory, { recursive: true, mode: 0o700 });
-    await writeFile(storagePath, body, { flag: 'wx', mode: 0o600 });
+    await storePrivateDocument(storageKey, body, mediaType);
     const client = await pool.connect();
     let previousStorageKey: string | undefined;
     let savedDocument: {
@@ -261,9 +256,9 @@ profileRouter.put(
         console.error('Could not roll back a private document database write', cleanupError);
       }
       try {
-        await unlink(storagePath);
+        await deletePrivateDocument(storageKey);
       } catch (cleanupError) {
-        console.error('Could not remove a private document after a failed database write', cleanupError);
+        console.error('Could not remove a private document from storage after a failed database write', cleanupError);
       }
       throw error;
     } finally {
@@ -271,11 +266,9 @@ profileRouter.put(
     }
     if (previousStorageKey) {
       try {
-        await unlink(resolve(storageDirectory, previousStorageKey));
+        await deletePrivateDocument(previousStorageKey);
       } catch (cleanupError) {
-        if (!isNodeError(cleanupError, 'ENOENT')) {
-          console.error('Could not remove a replaced private document from disk', cleanupError);
-        }
+        console.error('Could not remove a replaced private document from storage', cleanupError);
       }
     }
     if (!savedDocument) {
@@ -306,7 +299,7 @@ profileRouter.get('/documents/:kind', async (request, response) => {
     response.status(404).json({ error: 'document_not_found' });
     return;
   }
-  const body = await readFile(resolve(storageDirectory, document.storageKey));
+  const body = await readPrivateDocument(document.storageKey);
   response.setHeader('Cache-Control', 'private, no-store');
   response.setHeader('Content-Type', document.mediaType);
   response.setHeader('Content-Length', body.length);
@@ -337,13 +330,11 @@ profileRouter.delete('/documents/:kind', async (request, response) => {
     return;
   }
   try {
-    await unlink(resolve(storageDirectory, document.storageKey));
+    await deletePrivateDocument(document.storageKey);
   } catch (error) {
-    if (!isNodeError(error, 'ENOENT')) {
-      console.error('Could not remove a deleted private document from disk', error);
-      response.status(500).json({ error: 'document_storage_cleanup_failed' });
-      return;
-    }
+    console.error('Could not remove a deleted private document from storage', error);
+    response.status(500).json({ error: 'document_storage_cleanup_failed' });
+    return;
   }
   response.json({ deleted: true });
 });
@@ -382,10 +373,6 @@ function safeFileName(header: string | undefined): string | null {
   }
   const safe = decoded.replace(/[\u0000-\u001f<>:"/\\|?*]/g, '_').trim().slice(0, 255);
   return safe.length > 0 ? safe : null;
-}
-
-function isNodeError(error: unknown, code: string): error is NodeJS.ErrnoException {
-  return typeof error === 'object' && error !== null && 'code' in error && error.code === code;
 }
 
 function isPostgresError(error: unknown, code: string): boolean {

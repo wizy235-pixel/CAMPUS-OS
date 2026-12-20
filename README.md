@@ -33,12 +33,13 @@ tokens are stored in frontend JavaScript or local storage.
 Academic Record lets each student configure their institution's grade labels
 and points. CGPA is weighted by recorded course credits and is not calculated
 until the student adds a grading scale and course results. Profile photos and
-student-ID documents are stored under `PRIVATE_STORAGE_DIR` (default
-`.private-storage/`, outside the frontend's public directory), served only by
-authenticated owner-scoped endpoints, limited to 10 MB, and not treated as
-verified identity documents. Campus search uses the OpenStreetMap Nominatim
-service; students choose a campus by name and CampusOS does not request device
-location. Map/search results include OpenStreetMap attribution.
+student-ID documents are stored locally under `PRIVATE_STORAGE_DIR` (default
+`.private-storage/`, outside the frontend's public directory) and in production
+in a private Supabase Storage bucket. Both are served only by authenticated
+owner-scoped endpoints, limited to 10 MB, and not treated as verified identity
+documents. Campus search uses the OpenStreetMap Nominatim service; students
+choose a campus by name and CampusOS does not request device location.
+Map/search results include OpenStreetMap attribution.
 
 The public profile is disabled by default and exposes only the fields listed in
 the profile visibility controls. Help requests and feedback are stored
@@ -96,11 +97,100 @@ their `user_id` unset. Those legacy rows are deliberately not exposed to any
 new account; assign ownership through an explicit, reviewed migration if those
 records need to be retained.
 
-The included service is for local development. Before public deployment, add
-operational controls such as HTTPS and a trusted proxy/session policy, review
-the database migration/backfill plan, and run the complete integration and
-access-control suite against PostgreSQL. Set `APP_ORIGIN` to the public
-browser-facing application origin when requests pass through a reverse proxy.
+The Docker Compose service is for local development. The zero-budget
+production configuration is described below. Review the migration/backfill plan
+and run the complete integration and access-control suite against PostgreSQL
+before launch.
+
+## Zero-budget deployment
+
+The deployment uses **Render Free** for one Node web service that serves both
+the production Vite build and Express API, plus **Supabase Free** for PostgreSQL
+and private object storage. Keeping the frontend and API on one origin
+preserves the current secure HttpOnly session-cookie and CSRF-origin checks.
+The [Render Blueprint](./render.yaml) creates only a Free web service; it does
+not create a database, persistent disk, or paid resource.
+
+### Free-tier comparison
+
+- **[Render Free](https://render.com/docs/free)** is the least invasive backend
+  option because it runs this existing Express application. It sleeps after
+  15 minutes without traffic and
+  can take about a minute to wake; the workspace has 750 active free instance
+  hours monthly and 5 GB of included outbound bandwidth. Its filesystem is
+  ephemeral, so it cannot store uploads. Render Free Postgres is not selected:
+  it expires after 30 days and has no backups. Render warns that free services
+  are not suitable for production and may suspend instances for unusually high
+  external database/storage traffic.
+- **[Supabase Free](https://supabase.com/pricing)** provides PostgreSQL (500
+  MB), file storage (1 GB), and included egress (5 GB). Free projects can pause
+  after a week without activity and do not include downloadable database
+  backups. This keeps the current PostgreSQL schema and supplies persistent
+  private file storage within the stated quotas.
+- **[Cloudflare Pages](https://developers.cloudflare.com/pages/platform/limits/)**
+  is a strong free static frontend host (500 builds per month), and
+  **[Workers Free](https://developers.cloudflare.com/workers/platform/pricing/)**
+  includes 100,000 requests per day. However, the
+  Worker runtime is not the current long-running Express server; adapting it
+  would add a backend migration and cross-origin cookie/CORS complexity if the
+  API remains on Render. Cloudflare D1 is SQLite rather than this app's required
+  PostgreSQL. **[Cloudflare R2](https://developers.cloudflare.com/r2/pricing/)**
+  includes 10 GB-month and free egress, but requires a separate object-storage
+  integration and does not replace PostgreSQL.
+- **[Vercel Hobby](https://vercel.com/docs/plans/hobby)** includes static
+  hosting and serverless functions (up to
+  1,000,000 function invocations monthly), but would require a serverless
+  Express adapter and still needs an external PostgreSQL/storage provider.
+
+These are free-tier limits, not uptime or data-retention guarantees. Render
+documents its free services as unsuitable for production; Supabase Free has no
+downloadable backups. Do not treat this zero-cost setup as an institutional
+system of record or store identity documents unless these availability,
+privacy, and recovery limitations are acceptable. Monitor quotas and export
+important data regularly. No provider is configured by these files alone.
+
+### Manual setup (no services are created automatically)
+
+1. In Supabase, create a Free project in Frankfurt (or the closest available
+   region) and choose a database password. Keep the password private. Create a
+   **private** Storage bucket named
+   `campusos-private-documents`, restrict allowed MIME types to JPEG, PNG, WebP,
+   and PDF, and set the maximum file size to 10 MB.
+2. In the Supabase **Connect** dialog, copy the **Session pooler** PostgreSQL
+   connection string (IPv4-compatible for Render). Replace its password with
+   your database password, URL-encoding reserved characters. Do not use the
+   direct database endpoint unless your Render service has IPv6 connectivity.
+3. Push the deployment changes to the GitHub repository. In Render, authorize
+   GitHub and create a Blueprint from `wizy235-pixel/campus-os` and the branch
+   containing `render.yaml`. The Blueprint declares only `plan: free`; inspect
+   the resource summary and do not add a payment method, paid plan, or disk.
+   If your Render account already has a payment method, remove it before
+   deploying; quota exhaustion should stop/suspend service rather than incur
+   charges.
+4. In Render, set the requested `DATABASE_URL`, `SUPABASE_URL`, and
+   `SUPABASE_SECRET_KEY` environment values. Use the Supabase project URL
+   and a server-only secret key (`sb_secret_...`). Never put that key in Vite
+   variables, frontend code, or Git. Enter these values when the Blueprint
+   prompts for them, or set them in the Render service environment before its
+   first deploy. Keep the default bucket name unless you created a differently
+   named private bucket.
+5. Render builds the frontend and API, then runs `npm run migrate` on service
+   startup. The versioned migrations are applied once with checksums. The
+   runner refuses to bootstrap a database that already has tables without
+   CampusOS migration history; plan an explicit adoption before reusing one.
+6. When the deployment is healthy, open the service URL shown by Render and
+   verify `/api/ready` returns `{"status":"ready"}`. Test account registration,
+   login, course/academic-record CRUD, and private document upload/download.
+
+Render provides `PORT` and `RENDER_EXTERNAL_URL`; production binds to
+`0.0.0.0`, enables secure session cookies and proxy-aware client IP handling,
+and uses the Render URL for origin validation. Supabase credentials stay in
+Render's environment-secret settings. Uploaded files remain in a private
+Supabase bucket; the API still authenticates the user, checks ownership in
+PostgreSQL, and never exposes the secret key to the browser.
+
+The new Supabase database starts empty; local accounts and uploads are not
+copied. Neither provider services nor a public deployment have been created.
 
 ## Checks
 

@@ -1,5 +1,6 @@
 import express from 'express';
 import helmet from 'helmet';
+import { fileURLToPath } from 'node:url';
 import { authRouter } from './routes/auth.js';
 import { assignmentsRouter } from './routes/assignments.js';
 import { coursesRouter } from './routes/courses.js';
@@ -14,6 +15,10 @@ import { settingsRouter } from './routes/settings.js';
 import { config } from './config/env.js';
 
 export const app = express();
+
+if (config.NODE_ENV === 'production') {
+  app.set('trust proxy', 1);
+}
 
 app.use(helmet());
 app.use(express.json({ limit: '1mb' }));
@@ -60,7 +65,31 @@ app.use('/api/settings', settingsRouter);
 app.use('/api/locations', locationsRouter);
 app.use('/api/public', publicProfileRouter);
 
-app.use((_request, response) => {
+if (config.NODE_ENV === 'production') {
+  const webBuildDirectory = fileURLToPath(new URL('../../web/dist/', import.meta.url));
+  app.use(express.static(webBuildDirectory, {
+    index: false,
+    maxAge: '1h',
+    setHeaders(response, filePath) {
+      if (filePath.includes('/assets/')) {
+        response.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      }
+    },
+  }));
+}
+
+app.use((request, response) => {
+  if (
+    config.NODE_ENV === 'production' &&
+    request.method === 'GET' &&
+    request.path !== '/api' &&
+    !request.path.startsWith('/api/') &&
+    request.accepts('html')
+  ) {
+    response.setHeader('Cache-Control', 'no-cache');
+    response.sendFile(fileURLToPath(new URL('../../web/dist/index.html', import.meta.url)));
+    return;
+  }
   response.status(404).json({ error: 'not_found' });
 });
 

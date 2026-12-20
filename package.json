@@ -12,6 +12,7 @@
     "dev:web": "npm run dev --workspace @campus-os/web",
     "dev:api": "npm run dev --workspace @campus-os/api",
     "build": "npm run build --workspaces --if-present",
-    "typecheck": "npm run typecheck --workspaces --if-present"
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "migrate": "npm run migrate --workspace @campus-os/api"
   }
 }
