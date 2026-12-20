@@ -1,0 +1,17 @@
+{
+  "name": "campus-os",
+  "private": true,
+  "workspaces": [
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22.12.0",
+    "npm": ">=10.9.0"
+  },
+  "scripts": {
+    "dev:web": "npm run dev --workspace @campus-os/web",
+    "dev:api": "npm run dev --workspace @campus-os/api",
+    "build": "npm run build --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  }
+}

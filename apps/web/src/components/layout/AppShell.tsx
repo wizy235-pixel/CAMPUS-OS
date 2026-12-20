@@ -1,0 +1,460 @@
+import { useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
+import { Icon } from '../ui/Icon';
+import type { IconName } from '../ui/Icon';
+import type { Assignment, TimetableEntry, UserPreferences } from '../../lib/api';
+import type { ApiStatus, SearchItem, SectionId } from '../../types/app';
+
+type NavItem = {
+  id: SectionId;
+  label: string;
+  icon: IconName;
+};
+
+const navGroups: { label: string; items: NavItem[] }[] = [
+  {
+    label: 'Workspace',
+    items: [{ id: 'dashboard', label: 'Home', icon: 'dashboard' }],
+  },
+  {
+    label: 'Academics',
+    items: [
+      { id: 'courses', label: 'My Courses', icon: 'courses' },
+      { id: 'planner', label: 'Planner', icon: 'timetable' },
+      { id: 'academic', label: 'Academic record', icon: 'progress' },
+      { id: 'notes', label: 'Study Notes', icon: 'notes' },
+    ],
+  },
+  {
+    label: 'Personal',
+    items: [
+      { id: 'profile', label: 'Student Profile', icon: 'profile' },
+      { id: 'settings', label: 'Settings', icon: 'settings' },
+    ],
+  },
+];
+
+const mobileNavItems: NavItem[] = [
+  { id: 'dashboard', label: 'Home', icon: 'home' },
+  { id: 'courses', label: 'Courses', icon: 'courses' },
+  { id: 'planner', label: 'Planner', icon: 'timetable' },
+  { id: 'notes', label: 'Notes', icon: 'notes' },
+  { id: 'profile', label: 'Profile', icon: 'profile' },
+];
+
+const sectionTitles: Record<SectionId, string> = {
+  dashboard: 'Dashboard',
+  courses: 'My Courses',
+  planner: 'Planner',
+  academic: 'Academic Record',
+  notes: 'Study Notes',
+  profile: 'Student Profile',
+  settings: 'Settings',
+};
+
+export function AppShell({
+  activeSection,
+  onNavigate,
+  status,
+  searchItems,
+  profileName,
+  compactMode,
+  assignments,
+  classes,
+  userPreferences,
+  incompleteProfile,
+  children,
+}: {
+  activeSection: SectionId;
+  onNavigate: (section: SectionId) => void;
+  status: ApiStatus;
+  searchItems: SearchItem[];
+  profileName: string;
+  compactMode: boolean;
+  assignments: Assignment[];
+  classes: TimetableEntry[];
+  userPreferences: UserPreferences;
+  incompleteProfile: boolean;
+  children: ReactNode;
+}) {
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [search, setSearch] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [reminderClock, setReminderClock] = useState(() => Date.now());
+  const searchInput = useRef<HTMLInputElement>(null);
+  const notificationControl = useRef<HTMLDivElement>(null);
+  const notificationButton = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    function handleShortcut(event: KeyboardEvent) {
+      const target = event.target;
+      if (
+        event.key === '/' &&
+        target instanceof HTMLElement &&
+        !['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) &&
+        !target.isContentEditable
+      ) {
+        event.preventDefault();
+        searchInput.current?.focus();
+      }
+      if (event.key === 'Escape') {
+        setSearchOpen(false);
+        if (notificationControl.current?.contains(document.activeElement)) {
+          notificationButton.current?.focus();
+        }
+        setNotificationsOpen(false);
+      }
+    }
+
+    document.addEventListener('keydown', handleShortcut);
+    return () => document.removeEventListener('keydown', handleShortcut);
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setReminderClock(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    function dismissOutside(event: PointerEvent) {
+      if (event.target instanceof Node && !notificationControl.current?.contains(event.target)) {
+        setNotificationsOpen(false);
+      }
+    }
+
+    document.addEventListener('pointerdown', dismissOutside);
+    return () => document.removeEventListener('pointerdown', dismissOutside);
+  }, []);
+
+  const matches = search.trim()
+    ? searchItems
+        .filter((item) =>
+          `${item.title} ${item.detail}`
+            .toLowerCase()
+            .includes(search.trim().toLowerCase()),
+        )
+        .slice(0, 6)
+    : [];
+  const profileInitials = profileName
+    .split(/\s+/)
+    .map((part) => part[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+
+  function navigate(section: SectionId) {
+    onNavigate(section);
+    setSearch('');
+    setSearchOpen(false);
+    setNotificationsOpen(false);
+  }
+
+  const now = new Date(reminderClock);
+  const todayDayOfWeek = ((now.getDay() + 6) % 7) + 1;
+  const currentTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  const reminders = [
+    ...(userPreferences.assignmentNotifications
+      ? assignments
+          .filter((assignment) => !assignment.completed && Date.parse(assignment.dueAt) > reminderClock)
+          .sort((a, b) => Date.parse(a.dueAt) - Date.parse(b.dueAt))
+          .slice(0, 3)
+          .map((assignment) => ({
+            id: `assignment-${assignment.id}`,
+            title: assignment.title,
+            detail: `${assignment.courseCode} · due ${new Date(assignment.dueAt).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`,
+            destination: 'planner' as const,
+          }))
+      : []),
+    ...(userPreferences.timetableNotifications
+      ? classes
+          .filter((item) => item.dayOfWeek === todayDayOfWeek && item.endTime >= currentTime)
+          .sort((a, b) => a.startTime.localeCompare(b.startTime))
+          .slice(0, 3)
+          .map((item) => ({
+            id: `class-${item.id}`,
+            title: item.title,
+            detail: `${item.courseCode} · ${item.startTime}${item.location ? ` · ${item.location}` : ''}`,
+            destination: 'planner' as const,
+          }))
+      : []),
+    ...(userPreferences.accountNotifications && incompleteProfile
+      ? [{
+          id: 'account-profile',
+          title: 'Complete your student profile',
+          detail: 'Add your university and program details.',
+          destination: 'profile' as const,
+        }]
+      : []),
+  ].slice(0, 5);
+
+  return (
+    <div className={`app-frame ${compactMode ? 'compact-mode' : ''} ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
+      <aside className="sidebar">
+        <div className="brand-lockup">
+          <div className="brand-mark">C</div>
+          <div className="brand-copy">
+            <p className="brand-name">campus<span>os</span></p>
+            <p className="brand-caption">YOUR STUDENT SPACE</p>
+          </div>
+          <button
+            type="button"
+            className="icon-button sidebar-collapse-toggle"
+            aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            aria-pressed={sidebarCollapsed}
+            onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}
+          >
+            <Icon name={sidebarCollapsed ? 'panelOpen' : 'panelClose'} size={17} />
+          </button>
+        </div>
+
+        <div className="semester-card">
+          <span className="semester-orbit" />
+          <div>
+            <span className="semester-label">YOUR SPACE</span>
+            <p>Make room to grow.</p>
+          </div>
+        </div>
+
+        <nav className="sidebar-nav" aria-label="Main navigation">
+          {navGroups.map((group) => (
+            <div className="nav-group" key={group.label}>
+              <p className="nav-group-label">{group.label}</p>
+              {group.items.map((item) => (
+                <button
+                  type="button"
+                  key={item.id}
+                  className={`nav-link ${activeSection === item.id ? 'nav-link-active' : ''}`}
+                  aria-label={item.label}
+                  aria-current={activeSection === item.id ? 'page' : undefined}
+                  title={sidebarCollapsed ? item.label : undefined}
+                  onClick={() => navigate(item.id)}
+                >
+                  <Icon name={item.icon} size={19} />
+                  <span className="nav-link-label">{item.label}</span>
+                  {item.id === 'planner' && status === 'connected' && (
+                    <span className="nav-live-dot" aria-label="Connected data" />
+                  )}
+                </button>
+              ))}
+            </div>
+          ))}
+        </nav>
+
+        <div className="sidebar-bottom">
+          <div
+            className={`connection-card connection-${status}`}
+            aria-label={
+              status === 'connected'
+                ? 'Workspace connected. Academic workspace synced.'
+                : status === 'loading'
+                  ? 'Connecting to the workspace.'
+                  : 'Workspace unavailable. Saved data could not be refreshed.'
+            }
+            title={
+              status === 'connected'
+                ? 'Workspace connected · Academic workspace synced'
+                : status === 'loading'
+                  ? 'Connecting to the workspace'
+                  : 'Workspace unavailable · Saved data could not be refreshed'
+            }
+          >
+            <span className="connection-indicator" />
+            <div>
+              <strong>
+                {status === 'connected'
+                  ? 'Workspace connected'
+                  : status === 'loading'
+                    ? 'Connecting…'
+                    : 'Workspace unavailable'}
+              </strong>
+              <span>
+                {status === 'connected'
+                  ? 'Academic workspace synced'
+                  : status === 'loading'
+                    ? 'Checking your saved data'
+                    : 'Saved data could not be refreshed'}
+              </span>
+            </div>
+          </div>
+          <button
+            type="button"
+            className="sidebar-profile"
+            aria-label={`Open ${profileName}'s profile`}
+            title={sidebarCollapsed ? `${profileName} · Profile` : undefined}
+            onClick={() => navigate('profile')}
+          >
+            <span className="avatar avatar-small">{profileInitials}</span>
+            <span className="sidebar-profile-copy">
+              <strong>{profileName}</strong>
+              <span>Signed-in account</span>
+            </span>
+            <Icon name="arrow" size={16} />
+          </button>
+        </div>
+      </aside>
+
+      <div className="app-main">
+        <header className="topbar">
+          <div className="topbar-context">
+            <span className="topbar-context-root">CampusOS</span>
+            <Icon name="chevronRight" size={14} />
+            <span className="topbar-context-current">{sectionTitles[activeSection]}</span>
+          </div>
+
+          <div className="global-search-wrap">
+            <label className="global-search">
+              <Icon name="search" size={18} />
+              <input
+                ref={searchInput}
+                type="search"
+                placeholder="Search…"
+                value={search}
+                onChange={(event) => {
+                  setSearch(event.target.value);
+                  setSearchOpen(true);
+                }}
+                onFocus={() => setSearchOpen(true)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape') {
+                    setSearch('');
+                    setSearchOpen(false);
+                  }
+                }}
+                aria-label="Search courses, assignments, and notes"
+              />
+              <kbd>/</kbd>
+            </label>
+            {searchOpen && search.trim() && (
+              <div className="search-results">
+                {matches.length ? (
+                  matches.map((item) => (
+                    <button
+                      type="button"
+                      key={`${item.section}-${item.id}`}
+                      onClick={() => navigate(item.section)}
+                      className="search-result"
+                    >
+                      <span className="search-result-icon">
+                        <Icon
+                          name={
+                            item.section === 'courses'
+                              ? 'courses'
+                              : item.section === 'notes'
+                                ? 'notes'
+                                : 'assignments'
+                          }
+                          size={17}
+                        />
+                      </span>
+                      <span>
+                        <strong>{item.title}</strong>
+                        <small>{item.detail}</small>
+                      </span>
+                      <Icon name="arrow" size={15} />
+                    </button>
+                  ))
+                ) : (
+                  <p className="search-empty">No matches in your workspace.</p>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="topbar-actions">
+            <span className="today-label">
+              {new Intl.DateTimeFormat(undefined, {
+                weekday: 'short',
+                month: 'short',
+                day: 'numeric',
+              }).format(new Date())}
+            </span>
+            <div className="notification-control" ref={notificationControl}>
+              <button
+                ref={notificationButton}
+                type="button"
+                className="icon-button notification-button"
+                aria-label={reminders.length ? `Open upcoming reminders, ${reminders.length} available` : 'Open upcoming reminders'}
+                aria-expanded={notificationsOpen}
+                aria-controls="upcoming-reminders"
+                title="Upcoming reminders"
+                onClick={() => setNotificationsOpen((open) => !open)}
+              >
+                <Icon name="bell" size={19} />
+                {reminders.length > 0 && <span className="notification-badge" aria-hidden="true">{reminders.length}</span>}
+              </button>
+              <div
+                id="upcoming-reminders"
+                className={`notification-popover ${notificationsOpen ? 'notification-popover-open' : ''}`}
+                role="region"
+                aria-label="Upcoming reminders from saved academic data"
+                aria-hidden={!notificationsOpen}
+                aria-live="polite"
+              >
+                <div className="notification-popover-icon"><Icon name="bell" size={17} /></div>
+                <strong>Upcoming reminders</strong>
+                {reminders.length ? (
+                  <ul>
+                    {reminders.map((reminder) => (
+                      <li key={reminder.id}>
+                        <button
+                          type="button"
+                          className="notification-item"
+                          onClick={() => navigate(reminder.destination)}
+                        >
+                          <span>{reminder.title}</span>
+                          <small>{reminder.detail}</small>
+                          <Icon name="chevronRight" size={14} />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <span>No reminders in your saved schedule.</span>
+                )}
+                <small className="reminder-source">Based on saved data; no push notifications are sent.</small>
+              </div>
+            </div>
+            <button
+              type="button"
+              className="avatar topbar-avatar"
+              aria-label="Open student profile"
+              onClick={() => navigate('profile')}
+            >
+              {profileInitials}
+            </button>
+          </div>
+        </header>
+
+        <main className="page-canvas">
+          <div className="page-transition" key={activeSection}>{children}</div>
+        </main>
+      </div>
+      <nav className="mobile-bottom-nav" aria-label="Primary navigation">
+        {mobileNavItems.map((item) => {
+          const primaryActiveSection = activeSection === 'settings'
+            ? 'profile'
+            : activeSection === 'academic'
+              ? 'dashboard'
+              : activeSection;
+          const isActive = primaryActiveSection === item.id;
+          return (
+            <button
+              type="button"
+              key={item.id}
+              className={`mobile-nav-link ${isActive ? 'mobile-nav-link-active' : ''}`}
+              aria-label={item.label}
+              aria-current={isActive ? 'page' : undefined}
+              title={item.label}
+              onClick={() => navigate(item.id)}
+            >
+              <Icon name={item.icon} size={19} />
+              <span className="mobile-nav-label" aria-hidden="true">{item.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+    </div>
+  );
+}

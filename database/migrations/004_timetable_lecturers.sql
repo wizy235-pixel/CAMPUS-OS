@@ -1,0 +1,6 @@
+BEGIN;
+
+ALTER TABLE timetable_entries
+  ADD COLUMN lecturer VARCHAR(120) NOT NULL DEFAULT '';
+
+COMMIT;
