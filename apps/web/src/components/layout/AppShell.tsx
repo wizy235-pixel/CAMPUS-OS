@@ -80,7 +80,10 @@ export function AppShell({
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [search, setSearch] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
+  const [mobileSearchExpanded, setMobileSearchExpanded] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [onboardingStep, setOnboardingStep] = useState<number | null>(null);
+  const [onboardingRect, setOnboardingRect] = useState({ top: 0, left: 0, width: 0, height: 0 });
   const [reminderClock, setReminderClock] = useState(() => Date.now());
   const searchInput = useRef<HTMLInputElement>(null);
   const notificationControl = useRef<HTMLDivElement>(null);
@@ -187,6 +190,55 @@ export function AppShell({
         }]
       : []),
   ].slice(0, 5);
+
+  const onboardingSteps = [
+    {
+      title: 'Find anything quickly',
+      copy: 'Tap search, then type a course, assignment, class or note.',
+      selector: '.mobile-search-trigger',
+      section: null,
+    },
+    {
+      title: 'Move around with confidence',
+      copy: 'Use this floating navigation for Home, Courses, Planner, Notes and Profile.',
+      selector: '.mobile-bottom-nav',
+      section: null,
+    },
+    {
+      title: 'Your account is easy to reach',
+      copy: 'Open Settings anytime from this shortcut without going through Profile.',
+      selector: '.mobile-settings-button',
+      section: 'settings',
+    },
+  ] as const;
+
+  useEffect(() => {
+    if (!window.matchMedia('(max-width: 720px)').matches) return;
+    if (window.localStorage.getItem('campusos-mobile-tour-complete') === 'true') return;
+    const timer = window.setTimeout(() => setOnboardingStep(0), 900);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    if (onboardingStep === null) return;
+    const step = onboardingSteps[onboardingStep];
+    if (step.section) onNavigate(step.section);
+
+    const timer = window.setTimeout(() => {
+      const target = document.querySelector<HTMLElement>(step.selector);
+      if (!target) return;
+      const rect = target.getBoundingClientRect();
+      setOnboardingRect({
+        top: rect.top,
+        left: rect.left,
+        width: rect.width,
+        height: rect.height,
+      });
+      target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }, 180);
+
+    return () => window.clearTimeout(timer);
+  }, [onboardingStep]);
 
   return (
     <div className={`app-frame ${compactMode ? 'compact-mode' : ''} ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
@@ -303,7 +355,20 @@ export function AppShell({
             <span className="topbar-context-current">{sectionTitles[activeSection]}</span>
           </div>
 
-          <div className="global-search-wrap">
+          <div className={`global-search-wrap ${mobileSearchExpanded ? 'mobile-search-wrap-expanded' : ''}`}>
+            <button
+              type="button"
+              className="icon-button mobile-search-trigger"
+              aria-label="Open search"
+              aria-expanded={mobileSearchExpanded}
+              onClick={() => {
+                setMobileSearchExpanded(true);
+                setSearchOpen(true);
+                window.setTimeout(() => searchInput.current?.focus(), 80);
+              }}
+            >
+              <Icon name="search" size={18} />
+            </button>
             <label className="global-search">
               <Icon name="search" size={18} />
               <input
@@ -320,6 +385,7 @@ export function AppShell({
                   if (event.key === 'Escape') {
                     setSearch('');
                     setSearchOpen(false);
+                    setMobileSearchExpanded(false);
                   }
                 }}
                 aria-label="Search courses, assignments, and notes"
@@ -370,6 +436,29 @@ export function AppShell({
                 day: 'numeric',
               }).format(new Date())}
             </span>
+            {mobileSearchExpanded && (
+              <button
+                type="button"
+                className="icon-button mobile-search-close"
+                aria-label="Close search"
+                onClick={() => {
+                  setMobileSearchExpanded(false);
+                  setSearch('');
+                  setSearchOpen(false);
+                }}
+              >
+                <Icon name="close" size={17} />
+              </button>
+            )}
+            <button
+              type="button"
+              className="icon-button mobile-settings-button"
+              aria-label="Open settings"
+              title="Settings"
+              onClick={() => navigate('settings')}
+            >
+              <Icon name="settings" size={18} />
+            </button>
             <div className="notification-control" ref={notificationControl}>
               <button
                 ref={notificationButton}
@@ -455,6 +544,72 @@ export function AppShell({
           );
         })}
       </nav>
+      {onboardingStep !== null && (
+        <div className="mobile-onboarding" role="dialog" aria-modal="true" aria-label="CampusOS mobile tour">
+          <div
+            className="mobile-onboarding-highlight"
+            style={{
+              top: onboardingRect.top - 7,
+              left: onboardingRect.left - 7,
+              width: onboardingRect.width + 14,
+              height: onboardingRect.height + 14,
+            }}
+          />
+          <div
+            className={`mobile-onboarding-tooltip ${
+              onboardingRect.top > window.innerHeight * 0.58 ? 'mobile-onboarding-tooltip-above' : ''
+            }`}
+            style={
+              onboardingRect.top > window.innerHeight * 0.58
+                ? {
+                    left: '16px',
+                    right: '16px',
+                    bottom: 'auto',
+                    top: Math.max(92, onboardingRect.top - 168),
+                  }
+                : {
+                    left: '16px',
+                    right: '16px',
+                    top: Math.min(window.innerHeight - 190, onboardingRect.top + onboardingRect.height + 18),
+                  }
+            }
+          >
+            <div className="mobile-onboarding-progress">
+              {onboardingSteps.map((_, index) => (
+                <span className={index <= onboardingStep ? 'active' : ''} key={index} />
+              ))}
+            </div>
+            <strong>{onboardingSteps[onboardingStep].title}</strong>
+            <p>{onboardingSteps[onboardingStep].copy}</p>
+            <div className="mobile-onboarding-actions">
+              <button
+                type="button"
+                className="text-link"
+                onClick={() => {
+                  window.localStorage.setItem('campusos-mobile-tour-complete', 'true');
+                  setOnboardingStep(null);
+                }}
+              >
+                Skip
+              </button>
+              <button
+                type="button"
+                className="button button-primary"
+                onClick={() => {
+                  if (onboardingStep >= onboardingSteps.length - 1) {
+                    window.localStorage.setItem('campusos-mobile-tour-complete', 'true');
+                    setOnboardingStep(null);
+                  } else {
+                    setOnboardingStep(onboardingStep + 1);
+                  }
+                }}
+              >
+                {onboardingStep >= onboardingSteps.length - 1 ? 'Done' : 'Next'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

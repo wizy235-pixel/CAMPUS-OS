@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Icon } from '../../components/ui/Icon';
 import { PageHeader } from '../../components/ui/PageHeader';
+import { InfoPopover } from '../../components/ui/InfoPopover';
 import { campusApi } from '../../lib/api';
 import type { FeedbackEntry, StudentSession, UserPreferences } from '../../lib/api';
 
@@ -194,7 +195,15 @@ export function SettingsPage({
               checked={preferences.accountNotifications}
               onChange={(value) => void updatePreference('accountNotifications', value)}
             />
-            <p className="settings-footnote">These are in-app reminders based on your saved data; CampusOS does not send push notifications or email alerts.</p>
+            <p className="settings-footnote">
+              Saved-data reminders
+              <InfoPopover
+                label="About reminder delivery"
+                title="Reminder delivery"
+              >
+                These are in-app reminders based on your saved data. CampusOS does not send push notifications or email alerts.
+              </InfoPopover>
+            </p>
           </section>
 
           <section id="settings-privacy" className="surface-card settings-card settings-section-card">
@@ -266,7 +275,15 @@ export function SettingsPage({
               <label className="field"><span>Your message</span><textarea required minLength={10} maxLength={4000} rows={4} value={feedbackMessage} onChange={(event) => setFeedbackMessage(event.target.value)} placeholder="Tell us what happened or how we can improve CampusOS." /></label>
               <button type="submit" className="button button-primary" disabled={saving}>{saving ? 'Saving…' : 'Save message'}</button>
             </form>
-            <p className="settings-footnote">Messages are stored privately with your account. No external support-staff inbox is connected yet, so a saved message is not a request already delivered to a support team.</p>
+            <p className="settings-footnote">
+              Privacy and delivery
+              <InfoPopover
+                label="About saved support messages"
+                title="Saved support messages"
+              >
+                Messages are stored privately with your account. No external support inbox is connected, so this is not a request already delivered to staff.
+              </InfoPopover>
+            </p>
             {feedback.length > 0 && (
               <div className="settings-feedback-history">
                 <strong>Your saved messages</strong>

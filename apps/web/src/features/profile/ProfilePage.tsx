@@ -4,6 +4,7 @@ import type { ProfilePatch, StudentProfile } from '../../lib/api';
 import type { SectionId } from '../../types/app';
 import { Icon } from '../../components/ui/Icon';
 import { PageHeader } from '../../components/ui/PageHeader';
+import { InfoPopover } from '../../components/ui/InfoPopover';
 import { campusApi } from '../../lib/api';
 import type { LocationResult, PrivateDocument } from '../../lib/api';
 
@@ -334,7 +335,12 @@ export function ProfilePage({
           <section className="surface-card profile-documents-card">
             <p className="eyebrow">PRIVATE ACCOUNT FILES</p>
             <h2>Documents</h2>
-            <p>Files are private to your account, stored outside the public web directory, and limited to 10 MB.</p>
+            <p>
+              Private, account-only files
+              <InfoPopover label="About private documents" title="Private documents">
+                Files are private to your account, stored outside the public web directory, and limited to 10 MB.
+              </InfoPopover>
+            </p>
             {documentError && !editing && <div className="inline-error" role="alert">{documentError}</div>}
             <DocumentControl
               label="Profile photo"
@@ -352,7 +358,12 @@ export function ProfilePage({
               onUpload={(file) => void handleUpload('student_id', file)}
               onDelete={() => void removeDocument('student_id')}
             />
-            <p className="document-verification-note">CampusOS does not verify student identity. Uploaded documents remain unverified.</p>
+            <p className="document-verification-note">
+              Student identity
+              <InfoPopover label="About student ID verification" title="Identity verification">
+                CampusOS does not verify student identity. Uploaded documents remain unverified.
+              </InfoPopover>
+            </p>
           </section>
 
           <section className="surface-card profile-share-card">

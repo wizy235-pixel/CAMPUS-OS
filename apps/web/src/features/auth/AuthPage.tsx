@@ -59,6 +59,16 @@ export function AuthPage({
           </div>
           <p className="auth-story-foot">PRIVATE BY DESIGN <span>·</span> BUILT AROUND YOU</p>
         </aside>
+        <div className="auth-mobile-character" aria-hidden="true">
+          <span className="auth-character-ear auth-character-ear-left" />
+          <span className="auth-character-ear auth-character-ear-right" />
+          <span className="auth-character-face">
+            <i className="auth-character-eye auth-character-eye-left" />
+            <i className="auth-character-eye auth-character-eye-right" />
+            <i className="auth-character-smile" />
+          </span>
+          <span className="auth-character-spark"><Icon name="sparkle" size={11} /></span>
+        </div>
 
         <section className="auth-card" aria-labelledby="auth-title">
           <div className="auth-form-heading" key={`auth-heading-${mode}`}>
