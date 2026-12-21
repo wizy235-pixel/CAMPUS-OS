@@ -8,15 +8,20 @@ import type { FeedbackEntry, StudentSession, UserPreferences } from '../../lib/a
 
 type FeedbackKind = FeedbackEntry['kind'];
 type PreferenceKey = keyof Omit<UserPreferences, 'updatedAt'>;
+type ThemeMode = 'system' | 'light' | 'dark';
 
 export function SettingsPage({
   preferences,
   onPreferencesChange,
+  themeMode,
+  onThemeModeChange,
   profileId,
   onLogout,
 }: {
   preferences: UserPreferences;
   onPreferencesChange: (changes: Partial<UserPreferences>) => Promise<void>;
+  themeMode: ThemeMode;
+  onThemeModeChange: (mode: ThemeMode) => void;
   profileId: string;
   onLogout: () => void;
 }) {
@@ -159,6 +164,7 @@ export function SettingsPage({
       {notice && <div className="save-confirmation" role="status"><Icon name="check" size={16} /> {notice}</div>}
 
       <nav className="settings-jump-nav" aria-label="Settings sections">
+        <a href="#settings-display"><Icon name="sun" size={15} /> Display</a>
         <a href="#settings-reminders"><Icon name="bell" size={15} /> Reminders</a>
         <a href="#settings-privacy"><Icon name="profile" size={15} /> Privacy</a>
         <a href="#settings-security"><Icon name="lock" size={15} /> Security</a>
@@ -167,6 +173,41 @@ export function SettingsPage({
 
       <div className="settings-layout">
         <div className="settings-groups">
+          <section id="settings-display" className="surface-card settings-card settings-section-card">
+            <div className="settings-heading">
+              <span className="settings-icon settings-icon-blue"><Icon name="sun" size={19} /></span>
+              <div className="settings-heading-copy">
+                <span className="settings-section-kicker">YOUR VIEW</span>
+                <h2>Theme</h2>
+                <p>Choose a comfortable look for your workspace.</p>
+              </div>
+            </div>
+            <div className="theme-mode-options" role="group" aria-label="Color theme">
+              {([
+                { id: 'system', label: 'System', icon: 'monitor' },
+                { id: 'light', label: 'Light', icon: 'sun' },
+                { id: 'dark', label: 'Dark', icon: 'moon' },
+              ] as const).map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  aria-pressed={themeMode === option.id}
+                  className={`theme-mode-option ${themeMode === option.id ? 'theme-mode-option-active' : ''}`}
+                  onClick={() => onThemeModeChange(option.id)}
+                >
+                  <Icon name={option.icon} size={17} />
+                  <span>{option.label}</span>
+                </button>
+              ))}
+            </div>
+            <p className="settings-footnote">
+              Theme is saved on this device.
+              <InfoPopover label="About theme selection" title="Theme selection">
+                System follows your device appearance setting. Light and Dark stay selected on this device until you change them.
+              </InfoPopover>
+            </p>
+          </section>
+
           <section id="settings-reminders" className="surface-card settings-card settings-section-card">
             <div className="settings-heading">
               <span className="settings-icon settings-icon-blue"><Icon name="bell" size={19} /></span>
@@ -331,7 +372,11 @@ function SettingToggle({
 }) {
   return (
     <div className="setting-row">
-      <div><strong>{title}</strong><span>{description}</span></div>
+      <div className="setting-row-copy">
+        <strong>{title}</strong>
+        <InfoPopover label={`More about ${title.toLowerCase()}`} title={title}>{description}</InfoPopover>
+        <span className="setting-row-description">{description}</span>
+      </div>
       <button
         type="button"
         role="switch"

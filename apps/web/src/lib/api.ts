@@ -366,7 +366,13 @@ export const campusApi = {
     update<AcademicRecord>(`/api/academic/records/${id}`, changes),
   deleteAcademicRecord: (id: string) => remove<{ deleted: boolean }>(`/api/academic/records/${id}`),
   getAcademicSummary: () => request<AcademicSummary>('/api/academic/summary'),
-  searchLocations: (query: string) =>
-    request<LocationResult[]>(`/api/locations/search?q=${encodeURIComponent(query)}`),
+  searchLocations: (query: string, near?: { latitude: number; longitude: number }) => {
+    const params = new URLSearchParams({ q: query });
+    if (near) {
+      params.set('latitude', String(near.latitude));
+      params.set('longitude', String(near.longitude));
+    }
+    return request<LocationResult[]>(`/api/locations/search?${params}`);
+  },
   getPublicProfile: (id: string) => request<PublicStudentProfile>(`/api/public/students/${id}`),
 };

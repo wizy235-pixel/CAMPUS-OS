@@ -5,7 +5,12 @@ import { pool } from '../db/pool.js';
 
 const searchSchema = z.object({
   q: z.string().trim().min(3).max(120),
-});
+  latitude: z.coerce.number().finite().min(-90).max(90).optional(),
+  longitude: z.coerce.number().finite().min(-180).max(180).optional(),
+}).refine(
+  ({ latitude, longitude }) => (latitude === undefined) === (longitude === undefined),
+  { message: 'Both coordinates are required for nearby search' },
+);
 
 type NominatimPlace = {
   display_name: string;
@@ -45,8 +50,8 @@ locationsRouter.get('/search', async (request, response) => {
   recent.push(now);
   accountRequests.set(userId, recent);
 
-  const query = parsed.data.q;
-  const cacheKey = query.toLocaleLowerCase();
+  const { q: query, latitude, longitude } = parsed.data;
+  const cacheKey = `${query.toLocaleLowerCase()}|${latitude?.toFixed(2) ?? ''}|${longitude?.toFixed(2) ?? ''}`;
   const cached = cache.get(cacheKey);
   if (cached && cached.expiresAt > now) {
     response.json(cached.results);
@@ -58,6 +63,20 @@ locationsRouter.get('/search', async (request, response) => {
     url.searchParams.set('q', query);
     url.searchParams.set('format', 'jsonv2');
     url.searchParams.set('limit', '8');
+    if (latitude !== undefined && longitude !== undefined) {
+      const latitudeRadius = 0.45;
+      const longitudeRadius = Math.min(180, latitudeRadius / Math.max(Math.cos((latitude * Math.PI) / 180), 0.25));
+      url.searchParams.set(
+        'viewbox',
+        [
+          Math.max(-180, longitude - longitudeRadius),
+          Math.min(90, latitude + latitudeRadius),
+          Math.min(180, longitude + longitudeRadius),
+          Math.max(-90, latitude - latitudeRadius),
+        ].join(','),
+      );
+      url.searchParams.set('bounded', '1');
+    }
     const upstreamResponse = await fetchNominatim(url);
     if (!upstreamResponse.ok) {
       response.status(502).json({ error: 'location_search_unavailable' });

@@ -99,10 +99,12 @@ export function AppShell({
         !target.isContentEditable
       ) {
         event.preventDefault();
-        searchInput.current?.focus();
+        setMobileSearchExpanded(true);
+        window.setTimeout(() => searchInput.current?.focus(), 80);
       }
       if (event.key === 'Escape') {
         setSearchOpen(false);
+        setMobileSearchExpanded(false);
         if (notificationControl.current?.contains(document.activeElement)) {
           notificationButton.current?.focus();
         }
@@ -150,6 +152,7 @@ export function AppShell({
     onNavigate(section);
     setSearch('');
     setSearchOpen(false);
+    setMobileSearchExpanded(false);
     setNotificationsOpen(false);
   }
 
@@ -195,7 +198,7 @@ export function AppShell({
     {
       title: 'Find anything quickly',
       copy: 'Tap search, then type a course, assignment, class or note.',
-      selector: '.mobile-search-trigger',
+      selector: '.mobile-search-fab',
       section: null,
     },
     {
@@ -356,19 +359,6 @@ export function AppShell({
           </div>
 
           <div className={`global-search-wrap ${mobileSearchExpanded ? 'mobile-search-wrap-expanded' : ''}`}>
-            <button
-              type="button"
-              className="icon-button mobile-search-trigger"
-              aria-label="Open search"
-              aria-expanded={mobileSearchExpanded}
-              onClick={() => {
-                setMobileSearchExpanded(true);
-                setSearchOpen(true);
-                window.setTimeout(() => searchInput.current?.focus(), 80);
-              }}
-            >
-              <Icon name="search" size={18} />
-            </button>
             <label className="global-search">
               <Icon name="search" size={18} />
               <input
@@ -468,7 +458,10 @@ export function AppShell({
                 aria-expanded={notificationsOpen}
                 aria-controls="upcoming-reminders"
                 title="Upcoming reminders"
-                onClick={() => setNotificationsOpen((open) => !open)}
+                onClick={() => {
+                  setMobileSearchExpanded(false);
+                  setNotificationsOpen((open) => !open);
+                }}
               >
                 <Icon name="bell" size={19} />
                 {reminders.length > 0 && <span className="notification-badge" aria-hidden="true">{reminders.length}</span>}
@@ -544,6 +537,19 @@ export function AppShell({
           );
         })}
       </nav>
+      <button
+        type="button"
+        className="mobile-search-fab"
+        aria-label={mobileSearchExpanded ? 'Search is open' : 'Open search'}
+        aria-expanded={mobileSearchExpanded}
+        onClick={() => {
+          setMobileSearchExpanded(true);
+          setSearchOpen(true);
+          window.setTimeout(() => searchInput.current?.focus(), 80);
+        }}
+      >
+        <Icon name="search" size={20} />
+      </button>
       {onboardingStep !== null && (
         <div className="mobile-onboarding" role="dialog" aria-modal="true" aria-label="CampusOS mobile tour">
           <div

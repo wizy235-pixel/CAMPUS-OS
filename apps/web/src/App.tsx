@@ -31,6 +31,8 @@ import type {
   SectionId,
 } from './types/app';
 
+type ThemeMode = 'system' | 'light' | 'dark';
+
 function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : 'An unexpected request error occurred.';
 }
@@ -54,6 +56,10 @@ export default function App() {
   const [apiStatus, setApiStatus] = useState<ApiStatus>('loading');
   const [apiError, setApiError] = useState('');
   const [pendingQuickAction, setPendingQuickAction] = useState<SectionId | null>(null);
+  const [themeMode, setThemeMode] = useState<ThemeMode>(() => {
+    const saved = window.localStorage.getItem('campusos-theme');
+    return saved === 'light' || saved === 'dark' || saved === 'system' ? saved : 'system';
+  });
   const [preferences] = useState<LocalPreferences>({
     compactMode: window.localStorage.getItem('campusos-compact-mode') === 'true',
   });
@@ -112,6 +118,11 @@ export default function App() {
   useEffect(() => {
     document.documentElement.classList.toggle('reduce-motion', userPreferences.reducedMotion);
   }, [userPreferences.reducedMotion]);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = themeMode;
+    window.localStorage.setItem('campusos-theme', themeMode);
+  }, [themeMode]);
 
   useEffect(() => {
     window.localStorage.setItem('campusos-compact-mode', String(preferences.compactMode));
@@ -321,6 +332,8 @@ export default function App() {
         <SettingsPage
           preferences={userPreferences}
           onPreferencesChange={updateUserPreferences}
+          themeMode={themeMode}
+          onThemeModeChange={setThemeMode}
           profileId={profile.id}
           onLogout={() => void handleLogout()}
         />

@@ -32,6 +32,8 @@ export function ProfilePage({
   const [campusResults, setCampusResults] = useState<LocationResult[]>([]);
   const [campusSearchError, setCampusSearchError] = useState('');
   const [searchingCampus, setSearchingCampus] = useState(false);
+  const [campusLocation, setCampusLocation] = useState<{ latitude: number; longitude: number } | null>(null);
+  const [campusLocationStatus, setCampusLocationStatus] = useState('');
   const [documents, setDocuments] = useState<PrivateDocument[]>([]);
   const [documentError, setDocumentError] = useState('');
   const [uploading, setUploading] = useState(false);
@@ -60,7 +62,7 @@ export function ProfilePage({
     const timer = window.setTimeout(() => {
       setSearchingCampus(true);
       setCampusSearchError('');
-      void campusApi.searchLocations(query).then((results) => {
+      void campusApi.searchLocations(query, campusLocation ?? undefined).then((results) => {
         if (active) setCampusResults(results);
       }).catch((searchError: unknown) => {
         if (active) setCampusSearchError(searchError instanceof Error ? searchError.message : 'Campus search is unavailable.');
@@ -72,7 +74,35 @@ export function ProfilePage({
       active = false;
       window.clearTimeout(timer);
     };
-  }, [campusSearch, draft.campusLatitude, draft.campusLongitude, editing]);
+  }, [campusSearch, campusLocation, draft.campusLatitude, draft.campusLongitude, editing]);
+
+  function useCurrentLocation() {
+    setCampusLocationStatus('');
+    setCampusSearchError('');
+    if (!navigator.geolocation) {
+      setCampusLocationStatus('Location is not available in this browser. You can still search by name.');
+      return;
+    }
+
+    setCampusLocationStatus('Waiting for location permission…');
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        setCampusLocation({ latitude: coords.latitude, longitude: coords.longitude });
+        setCampusLocationStatus('Nearby university search is on. Your location is not saved to your profile.');
+      },
+      (locationError) => {
+        setCampusLocation(null);
+        setCampusLocationStatus(
+          locationError.code === locationError.PERMISSION_DENIED
+            ? 'Location permission was not granted. You can still search by name.'
+            : locationError.code === locationError.TIMEOUT
+              ? 'Location lookup timed out. Try again or search by name.'
+              : 'Could not get your location. Try again or search by name.',
+        );
+      },
+      { enableHighAccuracy: false, maximumAge: 60_000, timeout: 12_000 },
+    );
+  }
 
   function startEditing() {
     setDraft(profile);
@@ -293,10 +323,35 @@ export function ProfilePage({
                     <span>Academic level</span>
                     <input maxLength={40} value={draft.academicLevel} onChange={(event) => setDraft({ ...draft, academicLevel: event.target.value })} placeholder="Undergraduate" />
                   </label>
-                  <label className="field">
-                    <span>Campus</span>
-                    <input maxLength={160} value={draft.campus} onChange={(event) => { setCampusSearch(event.target.value); setDraft({ ...draft, campus: event.target.value, campusLatitude: null, campusLongitude: null }); }} placeholder="Search a campus or university" />
-                  </label>
+                  <div className="field profile-campus-search-field">
+                    <label htmlFor="profile-campus">Campus or university</label>
+                    <div className="campus-search-input-row">
+                      <input
+                        id="profile-campus"
+                        maxLength={160}
+                        value={draft.campus}
+                        onChange={(event) => {
+                          setCampusSearch(event.target.value);
+                          setDraft({ ...draft, campus: event.target.value, campusLatitude: null, campusLongitude: null });
+                        }}
+                        placeholder="Search a campus or university"
+                      />
+                      <button
+                        type="button"
+                        className="button button-quiet campus-location-button"
+                        onClick={useCurrentLocation}
+                        disabled={campusLocationStatus === 'Waiting for location permission…'}
+                      >
+                        <Icon name="mapPin" size={15} />
+                        <span>{campusLocationStatus === 'Waiting for location permission…' ? 'Locating' : 'Near me'}</span>
+                      </button>
+                    </div>
+                    {campusLocationStatus && (
+                      <small className="campus-location-status" role="status" aria-live="polite">
+                        {campusLocationStatus}
+                      </small>
+                    )}
+                  </div>
                   {campusSearch.trim().length >= 3 && (
                     <div className="campus-search-results">
                       {searchingCampus && <p role="status">Searching OpenStreetMap…</p>}
@@ -311,7 +366,13 @@ export function ProfilePage({
                           <Icon name="mapPin" size={15} /><span>{result.displayName}</span>
                         </button>
                       ))}
-                      <small>Search by name only; CampusOS does not request your device location. © OpenStreetMap contributors.</small>
+                      <small>
+                        University results from OpenStreetMap. Location is optional and used only to narrow this search.
+                        <InfoPopover label="About university search location" title="Location and university search">
+                          Your device asks for permission only when you choose “Near me”. CampusOS uses those coordinates only to search nearby university results and does not save them to your profile. Search may share the query and approximate search area with OpenStreetMap.
+                        </InfoPopover>
+                        {' '}© OpenStreetMap contributors.
+                      </small>
                     </div>
                   )}
                   {draft.campusLatitude !== null && draft.campusLongitude !== null && (
