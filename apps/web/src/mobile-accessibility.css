@@ -1,0 +1,41 @@
+@media (max-width: 720px) {
+  .app-frame :is(button, a, input, select, textarea, summary):focus-visible {
+    outline: 2px solid var(--m-accent);
+    outline-offset: 3px;
+  }
+  .app-frame .campus-icon { flex-shrink: 0; }
+  .app-frame :is(.mp-copy, .ma-copy, .mob-profile-name, .briefing-deadline-copy) {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .app-frame .page-canvas { scroll-margin-top: calc(72px + env(safe-area-inset-top, 0px)); }
+  .app-frame .mobile-bottom-nav {
+    max-width: calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+  }
+  .app-frame:has(input[type="checkbox"]:focus):not(:has(dialog[open], [role="dialog"], .notification-popover-open, textarea:focus, select:focus)) .mobile-bottom-nav {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .ps-heading:focus-visible { border-radius: 12px; }
+  .ps-row input { flex-shrink: 0; }
+  .mp-dialog, .ma-dialog, .mob-profile-dialog {
+    overscroll-behavior: contain;
+    scroll-padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  }
+  .mp-form :is(input,select), .ma-form :is(input,select), .mob-profile-form :is(input,textarea) {
+    max-width: 100%;
+  }
+}
+@media (max-width: 720px) and (max-height: 520px) {
+  .app-frame .mobile-bottom-nav { bottom: calc(5px + env(safe-area-inset-bottom, 0px)); }
+  .app-frame .page-canvas { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.mobile-briefing,.mobile-planner,.mobile-academic,.mob-profile,.phone-settings) *,
+  :is(.mp-dialog,.ma-dialog,.mob-profile-dialog) * {
+    animation-duration: .01ms !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

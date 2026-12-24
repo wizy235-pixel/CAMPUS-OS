@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { sectionIds } from './types/app';
 import type { ReactNode } from 'react';
 import { Icon } from './components/ui/Icon';
 import { AppShell } from './components/layout/AppShell';
@@ -27,6 +28,7 @@ import type {
   ApiStatus,
   AuthStatus,
   LocalPreferences,
+  MobilePlannerView,
   SearchItem,
   SectionId,
 } from './types/app';
@@ -43,7 +45,27 @@ function isUnauthenticated(error: unknown) {
 
 export default function App() {
   const publicProfileId = window.location.pathname.match(/^\/students\/([^/]+)\/?$/)?.[1];
-  const [activeSection, setActiveSection] = useState<SectionId>('dashboard');
+  const [activeSection, setSectionState] = useState<SectionId>('dashboard');
+  const setActiveSection = useCallback((section: SectionId) => {
+    if (window.matchMedia('(max-width: 720px)').matches && window.history.state?.campusSection !== section) {
+      window.history.pushState({ campusSection: section, campusDepth: (window.history.state?.campusDepth ?? 0) + 1 }, '');
+    }
+    setSectionState(section);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, []);
+  useEffect(() => {
+    if (!window.history.state?.campusSection) {
+      window.history.replaceState({ ...window.history.state, campusSection: 'dashboard', campusDepth: 0 }, '');
+    }
+    function onBack(event: PopStateEvent) {
+      if (!window.matchMedia('(max-width: 720px)').matches) return;
+      const section = event.state?.campusSection;
+      setSectionState(sectionIds.includes(section) ? section : 'dashboard');
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+    window.addEventListener('popstate', onBack);
+    return () => window.removeEventListener('popstate', onBack);
+  }, []);
   const [authStatus, setAuthStatus] = useState<AuthStatus>('loading');
   const [authError, setAuthError] = useState('');
   const [profile, setProfile] = useState<StudentProfile | null>(null);
@@ -55,6 +77,7 @@ export default function App() {
   const [academicSummary, setAcademicSummary] = useState<AcademicSummary | null>(null);
   const [apiStatus, setApiStatus] = useState<ApiStatus>('loading');
   const [apiError, setApiError] = useState('');
+  const [pendingPlannerView, setPendingPlannerView] = useState<MobilePlannerView | null>(null);
   const [pendingQuickAction, setPendingQuickAction] = useState<SectionId | null>(null);
   const [themeMode, setThemeMode] = useState<ThemeMode>(() => {
     const saved = window.localStorage.getItem('campusos-theme');
@@ -195,6 +218,12 @@ export default function App() {
     setActiveSection(section);
   }, []);
 
+  const openPlannerView = useCallback((view: MobilePlannerView) => {
+    setPendingPlannerView(view);
+    setActiveSection('planner');
+  }, []);
+  const clearPlannerView = useCallback(() => setPendingPlannerView(null), []);
+
   const clearQuickAction = useCallback(() => {
     setPendingQuickAction(null);
   }, []);
@@ -267,6 +296,7 @@ export default function App() {
           status={apiStatus}
           onNavigate={setActiveSection}
           onQuickAction={launchQuickAction}
+          onOpenPlannerView={openPlannerView}
         />
       );
       break;
@@ -292,13 +322,15 @@ export default function App() {
           events={calendarEvents}
           status={apiStatus}
           onRefresh={refreshWorkspace}
+          initialMobileView={pendingPlannerView}
+          onMobileViewConsumed={clearPlannerView}
           focusAssignment={pendingQuickAction === 'planner'}
           onQuickActionConsumed={clearQuickAction}
         />
       );
       break;
     case 'academic':
-      page = <AcademicRecordPage courses={courses} />;
+      page = <AcademicRecordPage courses={courses} onWorkspaceRefresh={refreshWorkspace} />;
       break;
     case 'notes':
       page = (

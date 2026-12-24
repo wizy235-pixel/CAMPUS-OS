@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { MobileBriefing } from './MobileBriefing';
+import type { MobilePlannerView } from '../../types/app';
 import type { AcademicSummary, Assignment, CalendarEvent, Course, TimetableEntry } from '../../lib/api';
 import type { ApiStatus, SectionId } from '../../types/app';
 import { Icon } from '../../components/ui/Icon';
@@ -43,7 +45,7 @@ function shortTime(value: string) {
   );
 }
 
-export function DashboardPage({
+function DesktopDashboardPage({
   courses,
   assignments,
   classes,
@@ -445,4 +447,25 @@ function QuickAction({
       <Icon name="plus" size={16} />
     </button>
   );
+}
+
+type DashboardProps = Parameters<typeof DesktopDashboardPage>[0] & { onOpenPlannerView?: (view: MobilePlannerView) => void };
+export type { DashboardProps };
+
+const mobileQuery = '(max-width: 720px)';
+function subscribeToMobile(callback: () => void) {
+  const media = window.matchMedia(mobileQuery);
+  media.addEventListener('change', callback);
+  return () => media.removeEventListener('change', callback);
+}
+function isMobile() {
+  return window.matchMedia(mobileQuery).matches;
+}
+function desktopSnapshot() {
+  return false;
+}
+
+export function DashboardPage(props: DashboardProps) {
+  const mobile = useSyncExternalStore(subscribeToMobile, isMobile, desktopSnapshot);
+  return mobile ? <MobileBriefing {...props} /> : <DesktopDashboardPage {...props} />;
 }

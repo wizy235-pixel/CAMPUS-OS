@@ -36,9 +36,8 @@ const navGroups: { label: string; items: NavItem[] }[] = [
 
 const mobileNavItems: NavItem[] = [
   { id: 'dashboard', label: 'Home', icon: 'home' },
-  { id: 'courses', label: 'Courses', icon: 'courses' },
   { id: 'planner', label: 'Planner', icon: 'timetable' },
-  { id: 'notes', label: 'Notes', icon: 'notes' },
+  { id: 'academic', label: 'CGPA', icon: 'progress' },
 ];
 
 const sectionTitles: Record<SectionId, string> = {
@@ -90,6 +89,15 @@ export function AppShell({
   const notificationButton = useRef<HTMLButtonElement>(null);
   const moreButton = useRef<HTMLButtonElement>(null);
   const moreSheet = useRef<HTMLElement>(null);
+  const mainContent = useRef<HTMLElement>(null);
+  const previousSection = useRef(activeSection);
+
+  useEffect(() => {
+    if (previousSection.current !== activeSection && window.matchMedia('(max-width: 720px)').matches) {
+      mainContent.current?.focus({ preventScroll: true });
+    }
+    previousSection.current = activeSection;
+  }, [activeSection]);
 
   useEffect(() => {
     if (!moreOpen) return;
@@ -239,13 +247,13 @@ export function AppShell({
     },
     {
       title: 'Move around with confidence',
-      copy: 'Use the bottom bar for Home, Courses, Planner and Notes. More opens your account and academic record.',
+      copy: 'Use the bottom bar for Home, Planner and CGPA. More opens courses, notes and your account.',
       selector: '.mobile-bottom-nav',
       section: null,
     },
     {
       title: 'Your account is easy to reach',
-      copy: 'Open More to find your profile, academic record and settings.',
+      copy: 'Open More to find your courses, study notes, profile and settings.',
       selector: '.mobile-more-button',
       section: null,
     },
@@ -273,7 +281,7 @@ export function AppShell({
         width: rect.width,
         height: rect.height,
       });
-      target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+
     }, 180);
 
     return () => window.clearTimeout(timer);
@@ -388,6 +396,10 @@ export function AppShell({
 
       <div className="app-main">
         <header className="topbar">
+          {activeSection !== 'dashboard' && <button type="button" className="mobile-back-button" aria-label="Go back"
+            onClick={() => window.history.state?.campusDepth > 0 ? window.history.back() : navigate('dashboard')}>
+            <Icon name="chevronLeft" size={23} />
+          </button>}
           <div className="topbar-context">
             <span className="topbar-context-root">CampusOS</span>
             <Icon name="chevronRight" size={14} />
@@ -559,7 +571,7 @@ export function AppShell({
           </div>
         </header>
 
-        <main className="page-canvas">
+        <main ref={mainContent} tabIndex={-1} className="page-canvas">
           <div className="page-transition" key={activeSection}>{children}</div>
         </main>
       </div>
@@ -584,7 +596,7 @@ export function AppShell({
         <button
           ref={moreButton}
           type="button"
-          className={`mobile-nav-link mobile-more-button ${moreOpen || ['profile', 'settings', 'academic'].includes(activeSection) ? 'mobile-nav-link-active' : ''}`}
+          className={`mobile-nav-link mobile-more-button ${moreOpen || ['courses', 'notes', 'profile', 'settings'].includes(activeSection) ? 'mobile-nav-link-active' : ''}`}
           aria-label="More sections"
           aria-expanded={moreOpen}
           onClick={() => {
@@ -592,7 +604,7 @@ export function AppShell({
             setMoreOpen(true);
           }}
         >
-          <span className="mobile-more-icon" aria-hidden="true">•••</span>
+          <Icon name="menu" size={22} />
           <span className="mobile-nav-label">More</span>
         </button>
       </nav>
@@ -600,10 +612,10 @@ export function AppShell({
         <div className="mobile-menu-backdrop" onClick={() => setMoreOpen(false)}>
           <section ref={moreSheet} className="mobile-menu-sheet" role="dialog" aria-modal="true" aria-label="More sections" onClick={(event) => event.stopPropagation()}>
             <div className="mobile-menu-heading">
-              <strong>More sections</strong>
+              <div><span className="mobile-sheet-eyebrow">WORKSPACE</span><strong>More sections</strong></div>
               <button type="button" className="icon-button" aria-label="Close more sections" autoFocus onClick={() => setMoreOpen(false)}><Icon name="close" size={20} /></button>
             </div>
-            {navGroups.flatMap((group) => group.items).filter((item) => ['academic', 'profile', 'settings'].includes(item.id)).map((item) => (
+            {navGroups.flatMap((group) => group.items).filter((item) => ['courses', 'notes', 'profile', 'settings'].includes(item.id)).map((item) => (
               <button type="button" className="mobile-menu-item" key={item.id} onClick={() => navigate(item.id)}>
                 <Icon name={item.icon} size={20} />
                 <span>{item.label}</span>

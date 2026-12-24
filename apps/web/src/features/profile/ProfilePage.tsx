@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { MobileProfile } from './MobileProfile';
 import type { FormEvent } from 'react';
 import type { ProfilePatch, StudentProfile } from '../../lib/api';
 import type { SectionId } from '../../types/app';
@@ -8,7 +9,7 @@ import { InfoPopover } from '../../components/ui/InfoPopover';
 import { campusApi } from '../../lib/api';
 import type { LocationResult, PrivateDocument } from '../../lib/api';
 
-export function ProfilePage({
+function DesktopProfilePage({
   profile,
   onProfileChange,
   onLogout,
@@ -515,4 +516,18 @@ function DocumentControl({
       </div>
     </div>
   );
+}
+
+type ProfileProps = Parameters<typeof DesktopProfilePage>[0];
+const mobileQuery = '(max-width: 720px)';
+function subscribeToMobile(callback: () => void) {
+  const media = window.matchMedia(mobileQuery);
+  media.addEventListener('change', callback);
+  return () => media.removeEventListener('change', callback);
+}
+function isMobile() { return window.matchMedia(mobileQuery).matches; }
+function desktopSnapshot() { return false; }
+export function ProfilePage(props: ProfileProps) {
+  const mobile = useSyncExternalStore(subscribeToMobile, isMobile, desktopSnapshot);
+  return mobile ? <MobileProfile {...props} /> : <DesktopProfilePage {...props} />;
 }

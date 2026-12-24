@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { MobileSettings } from './MobileSettings';
 import type { FormEvent } from 'react';
 import { Icon } from '../../components/ui/Icon';
 import { PageHeader } from '../../components/ui/PageHeader';
@@ -10,7 +11,7 @@ type FeedbackKind = FeedbackEntry['kind'];
 type PreferenceKey = keyof Omit<UserPreferences, 'updatedAt'>;
 type ThemeMode = 'system' | 'light' | 'dark';
 
-export function SettingsPage({
+function DesktopSettingsPage({
   preferences,
   onPreferencesChange,
   themeMode,
@@ -387,4 +388,17 @@ function SettingToggle({
       ><span /></button>
     </div>
   );
+}
+
+type SettingsProps = Parameters<typeof DesktopSettingsPage>[0];
+function subscribeMobile(callback: () => void) {
+  const media = window.matchMedia('(max-width: 720px)');
+  media.addEventListener('change', callback);
+  return () => media.removeEventListener('change', callback);
+}
+function mobileSnapshot() { return window.matchMedia('(max-width: 720px)').matches; }
+function desktopSnapshot() { return false; }
+export function SettingsPage(props: SettingsProps) {
+  const mobile = useSyncExternalStore(subscribeMobile, mobileSnapshot, desktopSnapshot);
+  return mobile ? <MobileSettings {...props} /> : <DesktopSettingsPage {...props} />;
 }

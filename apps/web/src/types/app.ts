@@ -8,6 +8,8 @@ export const sectionIds = [
   'settings',
 ] as const;
 
+export type MobilePlannerView = 'schedule' | 'tasks' | 'calendar';
+
 export type SectionId = (typeof sectionIds)[number];
 export type ApiStatus = 'loading' | 'connected' | 'offline';
 export type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated';

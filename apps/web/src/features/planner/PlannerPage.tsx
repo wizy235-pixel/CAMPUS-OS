@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { MobilePlanner } from './MobilePlanner';
+import type { MobilePlannerView } from '../../types/app';
 import type { Assignment, CalendarEvent, Course, TimetableEntry } from '../../lib/api';
 import type { ApiStatus } from '../../types/app';
 import { Icon } from '../../components/ui/Icon';
@@ -14,7 +16,7 @@ const plannerViews: Array<{ id: PlannerView; label: string; icon: 'assignments' 
   { id: 'dates', label: 'Academic dates', icon: 'calendar' },
 ];
 
-export function PlannerPage({
+function DesktopPlannerPage({
   courses,
   assignments,
   classes,
@@ -85,4 +87,24 @@ export function PlannerPage({
       </div>
     </div>
   );
+}
+
+export type PlannerProps = Parameters<typeof DesktopPlannerPage>[0] & { initialMobileView?: MobilePlannerView | null; onMobileViewConsumed?: () => void };
+
+const mobileQuery = '(max-width: 720px)';
+function subscribeToMobile(callback: () => void) {
+  const media = window.matchMedia(mobileQuery);
+  media.addEventListener('change', callback);
+  return () => media.removeEventListener('change', callback);
+}
+function isMobile() {
+  return window.matchMedia(mobileQuery).matches;
+}
+function desktopSnapshot() {
+  return false;
+}
+
+export function PlannerPage(props: PlannerProps) {
+  const mobile = useSyncExternalStore(subscribeToMobile, isMobile, desktopSnapshot);
+  return mobile ? <MobilePlanner {...props} /> : <DesktopPlannerPage {...props} />;
 }

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { MobileAcademic } from './MobileAcademic';
 import type { FormEvent } from 'react';
 import { Icon } from '../../components/ui/Icon';
 import { PageHeader } from '../../components/ui/PageHeader';
@@ -33,7 +34,7 @@ function displayGpa(value: number | null) {
   return value === null ? '—' : value.toFixed(2);
 }
 
-export function AcademicRecordPage({ courses }: { courses: Course[] }) {
+function DesktopAcademicRecordPage({ courses }: { courses: Course[] }) {
   const [terms, setTerms] = useState<AcademicTerm[]>([]);
   const [gradeScale, setGradeScale] = useState<GradeScaleEntry[]>([]);
   const [records, setRecords] = useState<AcademicRecord[]>([]);
@@ -345,4 +346,24 @@ export function AcademicRecordPage({ courses }: { courses: Course[] }) {
       </section>
     </div>
   );
+}
+
+const mobileQuery = '(max-width: 720px)';
+function subscribeToMobile(callback: () => void) {
+  const media = window.matchMedia(mobileQuery);
+  media.addEventListener('change', callback);
+  return () => media.removeEventListener('change', callback);
+}
+function isMobile() {
+  return window.matchMedia(mobileQuery).matches;
+}
+function desktopSnapshot() {
+  return false;
+}
+export function AcademicRecordPage({ courses, onWorkspaceRefresh }: {
+  courses: Course[];
+  onWorkspaceRefresh?: () => Promise<void>;
+}) {
+  const mobile = useSyncExternalStore(subscribeToMobile, isMobile, desktopSnapshot);
+  return mobile ? <MobileAcademic courses={courses} onWorkspaceRefresh={onWorkspaceRefresh} /> : <DesktopAcademicRecordPage courses={courses} />;
 }
