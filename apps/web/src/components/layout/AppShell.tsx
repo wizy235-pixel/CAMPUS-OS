@@ -39,7 +39,6 @@ const mobileNavItems: NavItem[] = [
   { id: 'courses', label: 'Courses', icon: 'courses' },
   { id: 'planner', label: 'Planner', icon: 'timetable' },
   { id: 'notes', label: 'Notes', icon: 'notes' },
-  { id: 'profile', label: 'Profile', icon: 'profile' },
 ];
 
 const sectionTitles: Record<SectionId, string> = {
@@ -82,12 +81,47 @@ export function AppShell({
   const [searchOpen, setSearchOpen] = useState(false);
   const [mobileSearchExpanded, setMobileSearchExpanded] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [onboardingStep, setOnboardingStep] = useState<number | null>(null);
   const [onboardingRect, setOnboardingRect] = useState({ top: 0, left: 0, width: 0, height: 0 });
   const [reminderClock, setReminderClock] = useState(() => Date.now());
   const searchInput = useRef<HTMLInputElement>(null);
   const notificationControl = useRef<HTMLDivElement>(null);
   const notificationButton = useRef<HTMLButtonElement>(null);
+  const moreButton = useRef<HTMLButtonElement>(null);
+  const moreSheet = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (!moreOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const media = window.matchMedia('(max-width: 720px)');
+    function handleViewport() {
+      if (!media.matches) setMoreOpen(false);
+    }
+    function keepFocus(event: KeyboardEvent) {
+      if (event.key !== 'Tab') return;
+      const buttons = moreSheet.current?.querySelectorAll<HTMLButtonElement>('button');
+      if (!buttons?.length) return;
+      const first = buttons[0];
+      const last = buttons[buttons.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+    media.addEventListener('change', handleViewport);
+    document.addEventListener('keydown', keepFocus);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      media.removeEventListener('change', handleViewport);
+      document.removeEventListener('keydown', keepFocus);
+      if (media.matches) moreButton.current?.focus();
+    };
+  }, [moreOpen]);
 
   useEffect(() => {
     function handleShortcut(event: KeyboardEvent) {
@@ -103,6 +137,7 @@ export function AppShell({
         window.setTimeout(() => searchInput.current?.focus(), 80);
       }
       if (event.key === 'Escape') {
+        setMoreOpen(false);
         setSearchOpen(false);
         setMobileSearchExpanded(false);
         if (notificationControl.current?.contains(document.activeElement)) {
@@ -149,6 +184,7 @@ export function AppShell({
     .toUpperCase();
 
   function navigate(section: SectionId) {
+    setMoreOpen(false);
     onNavigate(section);
     setSearch('');
     setSearchOpen(false);
@@ -198,20 +234,20 @@ export function AppShell({
     {
       title: 'Find anything quickly',
       copy: 'Tap search, then type a course, assignment, class or note.',
-      selector: '.mobile-search-fab',
+      selector: '.mobile-search-trigger',
       section: null,
     },
     {
       title: 'Move around with confidence',
-      copy: 'Use this floating navigation for Home, Courses, Planner, Notes and Profile.',
+      copy: 'Use the bottom bar for Home, Courses, Planner and Notes. More opens your account and academic record.',
       selector: '.mobile-bottom-nav',
       section: null,
     },
     {
       title: 'Your account is easy to reach',
-      copy: 'Open Settings anytime from this shortcut without going through Profile.',
-      selector: '.mobile-settings-button',
-      section: 'settings',
+      copy: 'Open More to find your profile, academic record and settings.',
+      selector: '.mobile-more-button',
+      section: null,
     },
   ] as const;
 
@@ -419,6 +455,20 @@ export function AppShell({
           </div>
 
           <div className="topbar-actions">
+            <button
+              type="button"
+              className="icon-button mobile-search-trigger"
+              aria-label="Open search"
+              aria-expanded={mobileSearchExpanded}
+              onClick={() => {
+                setNotificationsOpen(false);
+                setMobileSearchExpanded(true);
+                setSearchOpen(true);
+                window.setTimeout(() => searchInput.current?.focus(), 80);
+              }}
+            >
+              <Icon name="search" size={20} />
+            </button>
             <span className="today-label">
               {new Intl.DateTimeFormat(undefined, {
                 weekday: 'short',
@@ -515,12 +565,7 @@ export function AppShell({
       </div>
       <nav className="mobile-bottom-nav" aria-label="Primary navigation">
         {mobileNavItems.map((item) => {
-          const primaryActiveSection = activeSection === 'settings'
-            ? 'profile'
-            : activeSection === 'academic'
-              ? 'dashboard'
-              : activeSection;
-          const isActive = primaryActiveSection === item.id;
+          const isActive = activeSection === item.id;
           return (
             <button
               type="button"
@@ -532,24 +577,42 @@ export function AppShell({
               onClick={() => navigate(item.id)}
             >
               <Icon name={item.icon} size={19} />
-              <span className="mobile-nav-label" aria-hidden="true">{item.label}</span>
+              <span className="mobile-nav-label">{item.label}</span>
             </button>
           );
         })}
+        <button
+          ref={moreButton}
+          type="button"
+          className={`mobile-nav-link mobile-more-button ${moreOpen || ['profile', 'settings', 'academic'].includes(activeSection) ? 'mobile-nav-link-active' : ''}`}
+          aria-label="More sections"
+          aria-expanded={moreOpen}
+          onClick={() => {
+            setNotificationsOpen(false);
+            setMoreOpen(true);
+          }}
+        >
+          <span className="mobile-more-icon" aria-hidden="true">•••</span>
+          <span className="mobile-nav-label">More</span>
+        </button>
       </nav>
-      <button
-        type="button"
-        className="mobile-search-fab"
-        aria-label={mobileSearchExpanded ? 'Search is open' : 'Open search'}
-        aria-expanded={mobileSearchExpanded}
-        onClick={() => {
-          setMobileSearchExpanded(true);
-          setSearchOpen(true);
-          window.setTimeout(() => searchInput.current?.focus(), 80);
-        }}
-      >
-        <Icon name="search" size={20} />
-      </button>
+      {moreOpen && (
+        <div className="mobile-menu-backdrop" onClick={() => setMoreOpen(false)}>
+          <section ref={moreSheet} className="mobile-menu-sheet" role="dialog" aria-modal="true" aria-label="More sections" onClick={(event) => event.stopPropagation()}>
+            <div className="mobile-menu-heading">
+              <strong>More sections</strong>
+              <button type="button" className="icon-button" aria-label="Close more sections" autoFocus onClick={() => setMoreOpen(false)}><Icon name="close" size={20} /></button>
+            </div>
+            {navGroups.flatMap((group) => group.items).filter((item) => ['academic', 'profile', 'settings'].includes(item.id)).map((item) => (
+              <button type="button" className="mobile-menu-item" key={item.id} onClick={() => navigate(item.id)}>
+                <Icon name={item.icon} size={20} />
+                <span>{item.label}</span>
+                <Icon name="chevronRight" size={16} />
+              </button>
+            ))}
+          </section>
+        </div>
+      )}
       {onboardingStep !== null && (
         <div className="mobile-onboarding" role="dialog" aria-modal="true" aria-label="CampusOS mobile tour">
           <div
