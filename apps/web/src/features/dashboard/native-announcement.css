@@ -1,0 +1,61 @@
+.native-announcement {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  overflow: hidden;
+  padding: 18px 48px 18px 18px;
+  border: 1px solid #655c9c;
+  border-radius: 22px;
+  color: #f0efff;
+  background: linear-gradient(115deg, #242044, #222e4b 65%, #292448);
+}
+.native-announcement::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(110deg, transparent 30%, #b6aaff19 48%, transparent 65%);
+  background-size: 240% 100%;
+  animation: native-shimmer 8s ease-in-out infinite;
+  pointer-events: none;
+}
+.native-art { position: relative; display: grid; place-items: center; flex: 0 0 88px; height: 88px; }
+.native-orbit { position: absolute; inset: 7px; border: 1px solid #a59bff66; border-radius: 50%; }
+.native-orbit-one { transform: rotate(-30deg) scaleY(.65); }
+.native-orbit-two { transform: rotate(45deg) scaleY(.78); animation: native-orbit 12s linear infinite; }
+.native-phone {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 65px;
+  border: 2px solid #b5adff;
+  border-radius: 10px;
+  background: linear-gradient(155deg, #6e62b7, #272c55);
+  box-shadow: 0 0 22px #9b83ff66;
+  animation: native-float 4s ease-in-out infinite;
+}
+.native-phone i { position: absolute; top: 4px; width: 11px; height: 2px; border-radius: 3px; background: #d1caff; }
+.native-phone b { display: grid; place-items: center; color: #e2dcff; }
+.native-copy { min-width: 0; }
+.native-kicker { display: inline-flex; align-items: center; gap: 7px; color: #c4baff; font-size: 11px; font-weight: 750; letter-spacing: .1em; }
+.native-kicker i { width: 7px; height: 7px; background: #b0a3ff; border-radius: 50%; box-shadow: 0 0 9px #a993ff; }
+.native-copy h2 { margin: 4px 0; font-size: clamp(19px, 3vw, 25px); color: #f0efff; line-height: 1.25; }
+.native-copy p { margin: 0; font-size: 14px; line-height: 1.5; color: #d0cfee; }
+.native-dismiss { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 50%; color: #d0cfee; background: transparent; cursor: pointer; }
+.native-dismiss:hover, .native-dismiss:focus-visible { background: #ffffff20; }
+@keyframes native-float { 50% { transform: translateY(-4px) rotate(3deg); } }
+@keyframes native-orbit { to { transform: rotate(405deg) scaleY(.78); } }
+@keyframes native-shimmer { 0%, 100% { background-position: 100% 0; } 50% { background-position: 0 0; } }
+@media (max-width: 480px) {
+  .native-announcement { gap: 10px; padding: 14px 35px 14px 10px; border-radius: 18px; }
+  .native-art { flex-basis: 52px; height: 64px; }
+  .native-orbit { inset: 0; }
+  .native-phone { width: 27px; height: 48px; border-radius: 7px; }
+  .native-copy p { font-size: 13px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .native-announcement::before, .native-orbit, .native-phone { animation: none; }
+}

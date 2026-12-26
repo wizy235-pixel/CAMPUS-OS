@@ -6,6 +6,7 @@ import type { TimetableEntry } from '../../lib/api';
 import type { DashboardProps } from './DashboardPage';
 import type { MobilePlannerView } from '../../types/app';
 import './mobile-briefing.css';
+import { NativeAnnouncement } from './NativeAnnouncement';
 
 function startOfDay(date: Date) {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate());
@@ -101,6 +102,7 @@ export function MobileBriefing({
         <h1>{greeting}, {firstName}</h1>
         <p className="briefing-intro">Your daily student briefing</p>
       </header>
+      <NativeAnnouncement />
       {status === 'loading' ? <PageSkeleton label="Loading your daily briefing" lines={4} /> : <>
         {status === 'offline' && <p className="briefing-status" role="status">Your workspace could not be refreshed. The briefing may be incomplete.</p>}
         <section className="briefing-next" aria-labelledby="briefing-next-title">

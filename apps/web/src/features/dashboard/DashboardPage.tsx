@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { MobileBriefing } from './MobileBriefing';
+import { NativeAnnouncement } from './NativeAnnouncement';
 import type { MobilePlannerView } from '../../types/app';
 import type { AcademicSummary, Assignment, CalendarEvent, Course, TimetableEntry } from '../../lib/api';
 import type { ApiStatus, SectionId } from '../../types/app';
@@ -126,6 +127,7 @@ function DesktopDashboardPage({
         }
       />
 
+      <NativeAnnouncement />
       {status === 'loading' ? (
         <PageSkeleton label="Loading your academic workspace" lines={6} />
       ) : (
