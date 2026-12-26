@@ -14,7 +14,7 @@ type Props = {
 };
 type Group = 'identity' | 'academics' | 'campus' | 'bio';
 const fields: Record<Group, { key: keyof ProfilePatch; label: string; max: number; type?: string }[]> = {
-  identity: [{ key: 'name', label: 'Full name', max: 80 }, { key: 'email', label: 'Email', max: 254, type: 'email' }, { key: 'studentId', label: 'Student ID', max: 40 }],
+  identity: [{ key: 'bio', label: 'About you', max: 500 }, { key: 'name', label: 'Full name', max: 80 }, { key: 'email', label: 'Email', max: 254, type: 'email' }, { key: 'studentId', label: 'Student ID', max: 40 }],
   academics: [{ key: 'university', label: 'University', max: 120 }, { key: 'program', label: 'Program', max: 120 }, { key: 'year', label: 'Study year', max: 32 }, { key: 'faculty', label: 'Faculty', max: 120 }, { key: 'department', label: 'Department', max: 120 }, { key: 'academicLevel', label: 'Academic level', max: 40 }],
   campus: [{ key: 'campus', label: 'Campus name', max: 160 }],
   bio: [{ key: 'bio', label: 'About you', max: 500 }],
@@ -45,13 +45,13 @@ export function MobileProfile({ profile, onProfileChange, onLogout, onNavigate, 
     if (!file) return;
     if (file.size > 10 * 1024 * 1024) { setDocumentError('Choose a file smaller than 10 MB.'); return; }
     setBusy(true); setDocumentError('');
-    try { await campusApi.uploadDocument(kind, file); await loadDocuments(); }
+    try { await campusApi.uploadDocument(kind, file); await loadDocuments(); if (kind === 'profile_picture') window.dispatchEvent(new Event('campus-profile-photo-changed')); }
     catch (error) { setDocumentError(error instanceof Error ? error.message : 'Upload failed.'); }
     finally { setBusy(false); }
   }
   async function remove(kind: PrivateDocument['kind']) {
     setBusy(true); setDocumentError('');
-    try { await campusApi.deleteDocument(kind); await loadDocuments(); setConfirmKind(null); }
+    try { await campusApi.deleteDocument(kind); await loadDocuments(); if (kind === 'profile_picture') window.dispatchEvent(new Event('campus-profile-photo-changed')); setConfirmKind(null); }
     catch (error) { setDocumentError(error instanceof Error ? error.message : 'Removal failed.'); }
     finally { setBusy(false); }
   }
@@ -81,13 +81,13 @@ export function MobileProfile({ profile, onProfileChange, onLogout, onNavigate, 
     <section className="mob-profile-hero">
       <div className="mob-profile-avatar">{photo ? <img src={campusApi.documentUrl('profile_picture', photo.uploadedAt)} alt="Profile photo" /> : initials}</div>
       <div className="mob-profile-name"><h2>{profile.name}</h2><p>{profile.program || 'Program not added'}</p><span>{profile.university || 'University not added'}</span></div>
-      <button type="button" className="mob-profile-edit" aria-label="Edit personal details" onClick={() => edit('identity')}><Icon name="edit" size={19} /></button>
+
     </section>
     {message && <p className="mob-profile-notice" role="status">{message}</p>}
     {section('identity', 'profile', [['Full name', profile.name], ['Email', profile.email], ['Student ID', profile.studentId]])}
     {section('academics', 'progress', [['University', profile.university], ['Program', profile.program], ['Study year', profile.year], ['Faculty', profile.faculty], ['Department', profile.department], ['Academic level', profile.academicLevel]])}
     {section('campus', 'mapPin', [['Campus', profile.campus]])}
-    {section('bio', 'notes', [['Bio', profile.bio]])}
+
     <section className="mob-profile-card">
       <div className="mob-profile-heading"><span className="mob-profile-icon"><Icon name="attachment" size={21} /></span><h2>Photos & documents</h2></div>
       <p className="mob-profile-help">Private account files · up to 10 MB each</p>

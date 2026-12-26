@@ -43,8 +43,7 @@ export function MobileSettings({ preferences, onPreferencesChange, themeMode, on
             <span className={'ps-preview ps-preview-' + theme.id}><Icon name={theme.icon} size={22} /></span>{theme.title}
           </button>)}
       </div>
-      <div className="ps-row"><span className="ps-icon"><Icon name="sparkle" size={19} /></span><strong>Reduce motion</strong>
-        <input type="checkbox" role="switch" aria-label="Reduce motion" checked={preferences.reducedMotion} disabled={saving !== null} onChange={(e) => void toggle('motion', e.target.checked)} /></div>
+
     </details>
     <details className="ps-card">
       <summary className="ps-heading"><span className="ps-icon"><Icon name="bell" size={22} /></span><h2>Reminders</h2><span className="ps-chevron"><Icon name="chevronRight" size={19} /></span></summary>

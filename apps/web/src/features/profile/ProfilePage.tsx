@@ -165,6 +165,7 @@ function DesktopProfilePage({
     setDocumentError('');
     try {
       await campusApi.uploadDocument(kind, file);
+      if (kind === 'profile_picture') window.dispatchEvent(new Event('campus-profile-photo-changed'));
       setDocuments(await campusApi.getDocuments());
     } catch (uploadError) {
       setDocumentError(uploadError instanceof Error ? uploadError.message : 'The private document could not be uploaded.');
@@ -178,6 +179,7 @@ function DesktopProfilePage({
     setDocumentError('');
     try {
       await campusApi.deleteDocument(kind);
+      if (kind === 'profile_picture') window.dispatchEvent(new Event('campus-profile-photo-changed'));
       setDocuments(await campusApi.getDocuments());
     } catch (removeError) {
       setDocumentError(removeError instanceof Error ? removeError.message : 'The private document could not be removed.');

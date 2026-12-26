@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { campusApi } from '../../lib/api';
 import type { ReactNode } from 'react';
 import { Icon } from '../ui/Icon';
 import type { IconName } from '../ui/Icon';
@@ -80,6 +81,20 @@ export function AppShell({
   const [searchOpen, setSearchOpen] = useState(false);
   const [mobileSearchExpanded, setMobileSearchExpanded] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [photoUrl, setPhotoUrl] = useState('');
+  useEffect(() => {
+    let active = true;
+    function refreshPhoto() {
+      void campusApi.getDocuments().then((items) => {
+        if (!active) return;
+        const photo = items.find((item) => item.kind === 'profile_picture');
+        setPhotoUrl(photo ? campusApi.documentUrl('profile_picture', photo.uploadedAt) : '');
+      }).catch(() => { if (active) setPhotoUrl(''); });
+    }
+    refreshPhoto();
+    window.addEventListener('campus-profile-photo-changed', refreshPhoto);
+    return () => { active = false; window.removeEventListener('campus-profile-photo-changed', refreshPhoto); };
+  }, []);
   const [moreOpen, setMoreOpen] = useState(false);
   const [onboardingStep, setOnboardingStep] = useState<number | null>(null);
   const [onboardingRect, setOnboardingRect] = useState({ top: 0, left: 0, width: 0, height: 0 });
@@ -261,7 +276,7 @@ export function AppShell({
 
   useEffect(() => {
     if (!window.matchMedia('(max-width: 720px)').matches) return;
-    if (window.localStorage.getItem('campusos-mobile-tour-complete') === 'true') return;
+    if (window.localStorage.getItem('campusos-mobile-tour-v2-complete') === 'true') return;
     const timer = window.setTimeout(() => setOnboardingStep(0), 900);
     return () => window.clearTimeout(timer);
   }, []);
@@ -384,7 +399,7 @@ export function AppShell({
             title={sidebarCollapsed ? `${profileName} · Profile` : undefined}
             onClick={() => navigate('profile')}
           >
-            <span className="avatar avatar-small">{profileInitials}</span>
+            <span className="avatar avatar-small">{photoUrl ? <img src={photoUrl} alt="" /> : profileInitials}</span>
             <span className="sidebar-profile-copy">
               <strong>{profileName}</strong>
               <span>Signed-in account</span>
@@ -566,7 +581,7 @@ export function AppShell({
               aria-label="Open student profile"
               onClick={() => navigate('profile')}
             >
-              {profileInitials}
+              {photoUrl ? <img src={photoUrl} alt="" /> : profileInitials}
             </button>
           </div>
         </header>
@@ -637,6 +652,7 @@ export function AppShell({
             }}
           />
           <div
+            data-step={onboardingStep}
             className={`mobile-onboarding-tooltip ${
               onboardingRect.top > window.innerHeight * 0.58 ? 'mobile-onboarding-tooltip-above' : ''
             }`}
@@ -667,7 +683,7 @@ export function AppShell({
                 type="button"
                 className="text-link"
                 onClick={() => {
-                  window.localStorage.setItem('campusos-mobile-tour-complete', 'true');
+                  window.localStorage.setItem('campusos-mobile-tour-v2-complete', 'true');
                   setOnboardingStep(null);
                 }}
               >
@@ -678,7 +694,7 @@ export function AppShell({
                 className="button button-primary"
                 onClick={() => {
                   if (onboardingStep >= onboardingSteps.length - 1) {
-                    window.localStorage.setItem('campusos-mobile-tour-complete', 'true');
+                    window.localStorage.setItem('campusos-mobile-tour-v2-complete', 'true');
                     setOnboardingStep(null);
                   } else {
                     setOnboardingStep(onboardingStep + 1);

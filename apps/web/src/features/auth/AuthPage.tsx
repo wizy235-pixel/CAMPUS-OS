@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { LiveAuthArt } from './LiveAuthArt';
 import type { FormEvent } from 'react';
 import { Icon } from '../../components/ui/Icon';
 import { campusApi } from '../../lib/api';
@@ -70,6 +71,7 @@ export function AuthPage({
           <span className="auth-character-spark"><Icon name="sparkle" size={11} /></span>
         </div>
 
+        <LiveAuthArt />
         <section className="auth-card" aria-labelledby="auth-title">
           <div className="auth-form-heading" key={`auth-heading-${mode}`}>
             <p className="eyebrow">{mode === 'register' ? 'YOUR OWN ACADEMIC SPACE' : 'WELCOME BACK'}</p>
