@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { MobilePlanner } from './MobilePlanner';
+import { StudyPlanner } from './StudyPlanner';
 import type { MobilePlannerView } from '../../types/app';
 import type { Assignment, CalendarEvent, Course, TimetableEntry } from '../../lib/api';
 import type { ApiStatus } from '../../types/app';
@@ -8,12 +9,13 @@ import { AssignmentsPage } from '../assignments/AssignmentsPage';
 import { AcademicCalendarPage } from '../calendar/AcademicCalendarPage';
 import { TimetablePage } from '../timetable/TimetablePage';
 
-type PlannerView = 'assignments' | 'schedule' | 'dates';
+type PlannerView = 'assignments' | 'schedule' | 'dates' | 'study';
 
 const plannerViews: Array<{ id: PlannerView; label: string; icon: 'assignments' | 'timetable' | 'calendar' }> = [
   { id: 'assignments', label: 'Assignments', icon: 'assignments' },
   { id: 'schedule', label: 'Weekly schedule', icon: 'timetable' },
   { id: 'dates', label: 'Academic dates', icon: 'calendar' },
+  { id: 'study', label: 'Study planner', icon: 'calendar' },
 ];
 
 function DesktopPlannerPage({
@@ -76,6 +78,7 @@ function DesktopPlannerPage({
             onRefresh={onRefresh}
           />
         )}
+        {view === 'study' && <StudyPlanner events={events} onRefresh={onRefresh} />}
         {view === 'dates' && (
           <AcademicCalendarPage
             assignments={assignments}

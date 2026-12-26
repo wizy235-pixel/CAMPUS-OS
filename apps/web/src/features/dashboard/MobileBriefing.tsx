@@ -4,6 +4,7 @@ import type { IconName } from '../../components/ui/Icon';
 import { PageSkeleton } from '../../components/ui/PageSkeleton';
 import type { TimetableEntry } from '../../lib/api';
 import type { DashboardProps } from './DashboardPage';
+import type { MobilePlannerView } from '../../types/app';
 import './mobile-briefing.css';
 
 function startOfDay(date: Date) {
@@ -61,7 +62,7 @@ function classOccurrence(classes: TimetableEntry[], now: Date) {
 export function MobileBriefing({
   assignments, classes, calendarEvents, academicSummary, profileName, status, onNavigate, onQuickAction, onOpenPlannerView,
 }: DashboardProps) {
-  const openPlanner = (view: 'schedule' | 'tasks' | 'calendar') => onOpenPlannerView ? onOpenPlannerView(view) : onNavigate('planner');
+  const openPlanner = (view: MobilePlannerView) => onOpenPlannerView ? onOpenPlannerView(view) : onNavigate('planner');
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 30_000);
@@ -86,6 +87,8 @@ export function MobileBriefing({
   ].filter((item) => Number.isFinite(item.date.getTime()))
     .sort((a, b) => a.date.getTime() - b.date.getTime()), [assignments, calendarEvents, now]);
 
+  const nextExam = calendarEvents.filter(e => e.kind === 'exam' && dayDifference(localDate(e.date), now) >= 0).sort((a, b) => a.date.localeCompare(b.date))[0];
+  const examDays = nextExam ? dayDifference(localDate(nextExam.date), now) : 0;
   const hour = now.getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   const firstName = profileName.trim().split(/\s+/)[0] || 'there';
@@ -121,6 +124,12 @@ export function MobileBriefing({
           </button>
         </section>
 
+        {nextExam && <section className="briefing-next" aria-labelledby="briefing-exam-title">
+          <div className="briefing-card-kicker"><span className="briefing-icon"><Icon name="calendar" size={21} /></span><span>NEXT EXAM</span></div>
+          <h2 id="briefing-exam-title">{nextExam.title}</h2>
+          <p className="briefing-class-course">{examDays === 0 ? 'Exam today' : examDays === 1 ? '1 day left' : examDays + ' days left'} · {dayLabel(localDate(nextExam.date), now)}</p>
+          <button type="button" className="briefing-card-action" onClick={() => openPlanner('study')}>Open study planner <Icon name="chevronRight" size={18} /></button>
+        </section>}
         <section className="briefing-section" aria-labelledby="briefing-deadlines-title">
           <div className="briefing-section-heading">
             <h2 id="briefing-deadlines-title">Deadlines & events</h2>

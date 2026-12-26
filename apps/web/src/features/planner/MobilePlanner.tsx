@@ -5,9 +5,10 @@ import type { Assignment, CalendarEvent, TimetableEntry } from '../../lib/api';
 import { Icon } from '../../components/ui/Icon';
 import { PageSkeleton } from '../../components/ui/PageSkeleton';
 import type { PlannerProps } from './PlannerPage';
+import { StudyPlanner } from './StudyPlanner';
 import './mobile-planner.css';
 
-type View = 'schedule' | 'tasks' | 'calendar';
+type View = 'schedule' | 'tasks' | 'calendar' | 'study';
 type Editor =
   | { kind: 'class'; item?: TimetableEntry }
   | { kind: 'task'; item?: Assignment }
@@ -161,7 +162,7 @@ export function MobilePlanner({ courses, assignments, classes, events, status, o
         <span>Your classes, tasks and dates.</span>
       </header>
       <nav className="mp-tabs" aria-label="Planner views">
-        {([{ id: 'schedule', label: 'Schedule', icon: 'timetable' }, { id: 'tasks', label: 'Tasks', icon: 'assignments' }, { id: 'calendar', label: 'Calendar', icon: 'calendar' }] as const).map((tab) => (
+        {([{ id: 'schedule', label: 'Schedule', icon: 'timetable' }, { id: 'tasks', label: 'Tasks', icon: 'assignments' }, { id: 'calendar', label: 'Calendar', icon: 'calendar' }, { id: 'study', label: 'Study', icon: 'notes' }] as const).map((tab) => (
           <button type="button" key={tab.id} aria-pressed={view === tab.id} onClick={() => switchView(tab.id)}>
             <Icon name={tab.icon} size={18} />{tab.label}
           </button>
@@ -170,6 +171,7 @@ export function MobilePlanner({ courses, assignments, classes, events, status, o
       {message && <p className="mp-message" role="alert">{message}</p>}
       {status === 'loading' ? <PageSkeleton label="Loading planner" lines={4} /> : status === 'offline' ?
         <p className="mp-empty" role="status">Your planner could not be refreshed. Reconnect to view and edit saved records.</p> : <>
+        {view === 'study' && <StudyPlanner events={events} onRefresh={onRefresh} />}
         {view === 'schedule' && <section className="mp-panel">
           <div className="mp-section-heading">
             <h2>Weekly timetable</h2>
