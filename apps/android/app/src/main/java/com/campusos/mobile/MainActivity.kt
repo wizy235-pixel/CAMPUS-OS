@@ -56,6 +56,11 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         openNotifications = intent.getBooleanExtra("open_notifications", false)
     }
+    override fun onResume() {
+        super.onResume()
+        val p = getSharedPreferences("campus_local", Context.MODE_PRIVATE)
+        scheduleClassReminders(this, PlannerData(p).classes)
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         openNotifications = intent.getBooleanExtra("open_notifications", false)
@@ -103,6 +108,9 @@ private fun CampusApp(openNotifications: Boolean, onNotificationsOpened: () -> U
             notificationPage = true
             onNotificationsOpened()
         }
+    }
+    LaunchedEffect(planner.classes.toList()) {
+        scheduleClassReminders(context, planner.classes.toList())
     }
     LaunchedEffect(planner.sessions.toList()) {
         scheduleStudyReminders(context, planner.sessions.toList())

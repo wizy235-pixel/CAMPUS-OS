@@ -1,17 +1,18 @@
-# Campus OS notifications
+# Campus OS reminders
 
-The Android app includes opt-in local study reminders, a test notification, an inbox for notifications handled by the app, and optional Firebase Cloud Messaging announcements.
+Class and study reminders are scheduled on the Android device. They do not require Firebase or a network connection.
 
-## Local reminders
+## Enable class alerts
 
-Open Profile → Notifications and enable Study reminders. Android will ask for notification permission when required. Saved, incomplete study sessions are scheduled for around 9 AM in the device's local time. Android may delay delivery to conserve battery. Reminders are rebuilt after a restart and when study sessions change.
+1. Add recurring classes in Planner → Timetable.
+2. Open Profile → Notifications and enable Class reminders.
+3. Allow notifications when Android asks. Choose 5, 10, 15 or 30 minutes before class.
+4. If you want more precise timing, tap Allow precise timing and choose Campus OS in Android's Alarms & reminders settings. This access is optional.
 
-## Remote announcements
+Android can delay inexact alarms, especially during battery-saving modes. Device settings and manufacturer restrictions can also affect delivery. Class alerts are restored after a restart and rescheduled when the timetable or clock changes. Force-stopping the app can prevent delivery until it is opened again.
 
-Remote delivery requires a Firebase project. In the Firebase console, register an Android app with package name `com.campusos.mobile`, then download its `google-services.json` and place it in `apps/android/app/`. Sync and rebuild in Android Studio. The Google services plugin is applied when that file is present.
+## Test without reopening the app
 
-On the device, open Profile → Notifications and enable Campus announcements. The app subscribes to the `campus-announcements` topic after permission is granted. Use Firebase Cloud Messaging to send a notification to that topic. Devices need compatible Google Play services and a network connection.
+In Profile → Notifications, tap Test background reminder. Leave the app and wait about a minute. Without precise timing, Android may deliver it later. The notification should appear in the system notification tray.
 
-Foreground messages and messages handled by the app appear in the inbox. Background notification messages may be displayed directly by Android and may not appear in the app inbox. Firebase setup and real remote delivery have not been tested without a configured project.
-
-Official guide: https://firebase.google.com/docs/cloud-messaging/android/get-started
+Study reminders can be enabled separately. They are scheduled for around 9 AM on future saved study dates.

@@ -19,10 +19,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.google.firebase.FirebaseApp
-import com.google.firebase.messaging.FirebaseMessaging
-import com.google.firebase.messaging.FirebaseMessagingService
-import com.google.firebase.messaging.RemoteMessage
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
@@ -30,7 +26,6 @@ import java.time.LocalTime
 import java.time.ZoneId
 
 private const val CHANNEL = "campus_updates"
-private const val TOPIC = "campus-announcements"
 private fun prefs(context: Context) = context.getSharedPreferences("campus_local", Context.MODE_PRIVATE)
 internal fun canNotify(context: Context): Boolean {
     val manager = context.getSystemService(NotificationManager::class.java)
@@ -40,7 +35,7 @@ internal fun canNotify(context: Context): Boolean {
 internal fun createChannel(context: Context) {
     val manager = context.getSystemService(NotificationManager::class.java)
     manager.createNotificationChannel(NotificationChannel(CHANNEL, "Campus updates", NotificationManager.IMPORTANCE_DEFAULT)
-        .apply { description = "Study reminders and Campus OS announcements" })
+        .apply { description = "Class and study reminders" })
 }
 private val inboxLock = Any()
 internal fun postCampusNotification(context: Context, title: String, body: String) {
@@ -55,7 +50,7 @@ internal fun postCampusNotification(context: Context, title: String, body: Strin
     createChannel(context)
     val intent = Intent(context, MainActivity::class.java).putExtra("open_notifications", true)
         .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-    val id = (System.currentTimeMillis() % Int.MAX_VALUE).toInt()
+    val id = java.util.UUID.randomUUID().hashCode()
     val tap = PendingIntent.getActivity(context, id, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     val notification = android.app.Notification.Builder(context, CHANNEL)
         .setSmallIcon(android.R.drawable.ic_dialog_info)
@@ -97,27 +92,30 @@ class StudyReminderReceiver : BroadcastReceiver() {
 }
 class ReminderRestoreReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        scheduleStudyReminders(context, PlannerData(prefs(context)).sessions)
+        val planner = PlannerData(prefs(context))
+        scheduleStudyReminders(context, planner.sessions)
+        scheduleClassReminders(context, planner.classes)
     }
 }
-class CampusMessagingService : FirebaseMessagingService() {
-    override fun onMessageReceived(message: RemoteMessage) {
-        val title = message.notification?.title ?: message.data["title"] ?: "Campus OS"
-        val body = message.notification?.body ?: message.data["body"] ?: "You have a new update."
-        postCampusNotification(this, title, body)
-    }
-}
-
 @Composable
 internal fun NotificationSettings(planner: PlannerData) {
     val context = LocalContext.current
     val p = remember { prefs(context) }
     var reminders by remember { mutableStateOf(p.getBoolean("reminders", false)) }
-    var announcements by remember { mutableStateOf(p.getBoolean("announcements", false)) }
+    var classes by remember { mutableStateOf(p.getBoolean("class_reminders", false)) }
+    var lead by remember { mutableIntStateOf(p.getInt("class_lead", 15)) }
     var pending by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("") }
     var revision by remember { mutableIntStateOf(0) }
-    val configured = remember { FirebaseApp.getApps(context).isNotEmpty() }
+    var precise by remember { mutableStateOf(exactTimingAvailable(context)) }
+    val lifecycle = (context as? androidx.activity.ComponentActivity)?.lifecycle
+    DisposableEffect(lifecycle) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) precise = exactTimingAvailable(context)
+        }
+        lifecycle?.addObserver(observer)
+        onDispose { lifecycle?.removeObserver(observer) }
+    }
     fun enable(action: String) {
         when (action) {
             "reminders" -> {
@@ -126,17 +124,13 @@ internal fun NotificationSettings(planner: PlannerData) {
                 scheduleStudyReminders(context, planner.sessions)
                 notice = "Study reminders enabled for future sessions at around 9 AM."
             }
-            "announcements" -> {
-                if (!configured) { notice = "Firebase setup is needed for remote announcements."; return }
-                FirebaseMessaging.getInstance().isAutoInitEnabled = true
-                FirebaseMessaging.getInstance().subscribeToTopic(TOPIC).addOnCompleteListener { task ->
-                    if (task.isSuccessful) {
-                        announcements = true
-                        p.edit().putBoolean("announcements", true).apply()
-                        notice = "Campus announcements enabled."
-                    } else notice = "Could not enable announcements. Please try again."
-                }
+            "classes" -> {
+                classes = true
+                p.edit().putBoolean("class_reminders", true).apply()
+                scheduleClassReminders(context, planner.classes)
+                notice = "Class reminders enabled."
             }
+            "background" -> { scheduleReminderTest(context); notice = "Background test scheduled in about one minute." }
             "test" -> { postCampusNotification(context, "Campus OS", "Your test notification is ready."); revision++ }
         }
     }
@@ -164,20 +158,38 @@ internal fun NotificationSettings(planner: PlannerData) {
             })
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) { Heading("Campus announcements"); Copy("Updates sent to the Android app.") }
-            Switch(checked = announcements, onCheckedChange = {
-                if (it) request("announcements") else if (configured) {
-                    FirebaseMessaging.getInstance().unsubscribeFromTopic(TOPIC).addOnCompleteListener { task ->
-                        if (task.isSuccessful) {
-                            announcements = false; p.edit().putBoolean("announcements", false).apply()
-                            FirebaseMessaging.getInstance().isAutoInitEnabled = false
-                            notice = "Campus announcements disabled."
-                        } else notice = "Could not disable announcements. Please try again."
-                    }
+            Column(Modifier.weight(1f)) { Heading("Class reminders"); Copy("Get an alert before recurring classes.") }
+            Switch(checked = classes, onCheckedChange = {
+                if (it) request("classes") else {
+                    classes = false; p.edit().putBoolean("class_reminders", false).apply()
+                    scheduleClassReminders(context, planner.classes)
                 }
-            }, enabled = configured)
+            })
         }
-        if (!configured) Copy("Remote announcements need Firebase configuration.")
+        if (classes) {
+            Copy("Remind me before class")
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf(5, 10, 15, 30).forEach { n ->
+                    FilterChip(selected = lead == n, onClick = {
+                        lead = n
+                        p.edit().putInt("class_lead", n).apply()
+                        scheduleClassReminders(context, planner.classes)
+                    }, label = { Text("$n min") })
+                }
+            }
+            Copy(if (precise) "Precise timing is available." else "Android may delay reminders. Precise timing is optional.")
+            if (!precise && android.os.Build.VERSION.SDK_INT >= 31) {
+                OutlinedButton(onClick = {
+                    val intent = android.content.Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                        android.net.Uri.parse("package:" + context.packageName))
+                    runCatching { context.startActivity(intent) }.onFailure { notice = "Open Alarms & reminders in Android settings." }
+                }) { Text("Allow precise timing") }
+            }
+        }
+        OutlinedButton(onClick = {
+            if (canNotify(context)) { scheduleReminderTest(context); notice = "Background test scheduled in about one minute." }
+            else request("background")
+        }) { Text("Test background reminder") }
         OutlinedButton(onClick = { request("test") }) { Text("Send test notification") }
     }
     if (notice.isNotBlank()) Copy(notice)
