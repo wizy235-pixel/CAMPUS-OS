@@ -65,7 +65,10 @@ internal fun PhotoControls(onChanged: () -> Unit) {
             else message = "Could not open that photo. Try another image."
         }
     }
-    OutlinedButton(onClick = { picker.launch("image/*") }) { Text("Choose profile photo") }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text("Profile photo", Modifier.weight(1f))
+        CampusEditButton("Change profile photo") { picker.launch("image/*") }
+    }
     if (photoFile(context).exists()) TextButton(onClick = {
         photoFile(context).delete(); onChanged(); message = "Profile photo removed."
     }) { Text("Remove photo") }

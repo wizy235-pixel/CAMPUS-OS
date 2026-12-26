@@ -8,6 +8,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
@@ -70,11 +72,7 @@ private fun newId() = UUID.randomUUID().toString()
 
 @Composable
 internal fun PlannerFeatures(data: PlannerData, exams: List<Exam>, section: Int, onSection: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf("Exams", "Timetable", "Study").forEachIndexed { index, label ->
-            FilterChip(selected = section == index, onClick = { onSection(index) }, label = { Text(label) })
-        }
-    }
+    CampusSegments(listOf("Agenda", "Classes", "Study", "Tasks"), section, onSection)
     when (section) {
         1 -> Timetable(data)
         2 -> StudySchedule(data, exams)
@@ -100,16 +98,21 @@ private fun Timetable(data: PlannerData) {
     }
     Heading(days[day - 1])
     val blocks = data.classes.filter { it.day == day }.sortedBy { it.start }
-    if (blocks.isEmpty()) Copy("No classes for this day.")
+    if (blocks.isEmpty()) EmptyState("No classes for this day", "Add a recurring class to build your weekly timetable.",
+        Icons.Default.DateRange, "Add class") { editing = null; dialog = true }
     blocks.forEach { block ->
         Panel {
-            Text(block.title, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            Copy(timeText(block.start) + " – " + timeText(block.end))
-            if (block.room.isNotBlank()) Copy(block.room)
-            TextButton(onClick = { editing = block; dialog = true }) { Text("Edit class") }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(block.title, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Copy(timeText(block.start) + " – " + timeText(block.end))
+                    if (block.room.isNotBlank()) Copy(block.room)
+                }
+                CampusEditButton("Edit class") { editing = block; dialog = true }
+            }
         }
     }
-    Button(onClick = { editing = null; dialog = true }) { Text("Add class") }
+    if (blocks.isNotEmpty()) Button(onClick = { editing = null; dialog = true }) { Text("Add class") }
     if (dialog) ClassDialog(day, editing, onDismiss = { dialog = false }, onSave = { block ->
         val index = data.classes.indexOfFirst { it.id == block.id }
         if (index < 0) data.classes.add(block) else data.classes[index] = block
@@ -117,48 +120,6 @@ private fun Timetable(data: PlannerData) {
         data.save()
         dialog = false
     }, onDelete = { block -> data.classes.remove(block); data.save(); dialog = false })
-}
-
-@Composable
-private fun ClassDialog(day: Int, existing: ClassBlock?, onDismiss: () -> Unit, onSave: (ClassBlock) -> Unit, onDelete: (ClassBlock) -> Unit) {
-    val context = LocalContext.current
-    var title by remember { mutableStateOf(existing?.title ?: "") }
-    var room by remember { mutableStateOf(existing?.room ?: "") }
-    var weekday by remember { mutableIntStateOf(existing?.day ?: day) }
-    var start by remember { mutableIntStateOf(existing?.start ?: 540) }
-    var end by remember { mutableIntStateOf(existing?.end ?: 600) }
-    var expanded by remember { mutableStateOf(false) }
-    var confirmDelete by remember { mutableStateOf(false) }
-    AlertDialog(onDismissRequest = onDismiss, title = { Text(if (existing == null) "Add class" else "Edit class") },
-        text = {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(title, { title = it.take(100) }, label = { Text("Class name") }, singleLine = true)
-                OutlinedTextField(room, { room = it.take(80) }, label = { Text("Room or location") }, singleLine = true)
-                Box {
-                    OutlinedButton(onClick = { expanded = true }) { Text(days[weekday - 1]) }
-                    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                        days.forEachIndexed { i, label -> DropdownMenuItem(text = { Text(label) }, onClick = { weekday = i + 1; expanded = false }) }
-                    }
-                }
-                OutlinedButton(onClick = { pickTime(context, start) { start = it } }) { Text("Start · " + timeText(start)) }
-                OutlinedButton(onClick = { pickTime(context, end) { end = it } }) { Text("End · " + timeText(end)) }
-                if (end <= start) Text("End must be after start.", color = MaterialTheme.colorScheme.error)
-                if (existing != null) TextButton(onClick = { confirmDelete = true }) { Text("Delete class") }
-            }
-        },
-        confirmButton = { TextButton(enabled = title.isNotBlank() && end > start, onClick = {
-            onSave(ClassBlock(existing?.id ?: newId(), title.trim(), weekday, start, end, room.trim()))
-        }) { Text("Save") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
-    if (confirmDelete && existing != null) {
-        AlertDialog(onDismissRequest = { confirmDelete = false }, title = { Text("Delete this class?") },
-            confirmButton = { TextButton(onClick = { onDelete(existing); confirmDelete = false }) { Text("Delete") } },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } })
-    }
-}
-
-private fun pickTime(context: Context, current: Int, onPick: (Int) -> Unit) {
-    TimePickerDialog(context, { _, h, m -> onPick(h * 60 + m) }, current / 60, current % 60, false).show()
 }
 
 @Composable

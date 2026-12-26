@@ -14,6 +14,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,18 +39,11 @@ internal fun createChannel(context: Context) {
     manager.createNotificationChannel(NotificationChannel(CHANNEL, "Campus updates", NotificationManager.IMPORTANCE_DEFAULT)
         .apply { description = "Class and study reminders" })
 }
-private val inboxLock = Any()
 internal fun postCampusNotification(context: Context, title: String, body: String) {
-    synchronized(inboxLock) {
-        val p = prefs(context)
-        val old = runCatching { JSONArray(p.getString("inbox", "[]")) }.getOrElse { JSONArray() }
-        val next = JSONArray().put(JSONObject().put("title", title).put("body", body).put("time", System.currentTimeMillis()))
-        for (i in 0 until minOf(old.length(), 49)) next.put(old.getJSONObject(i))
-        p.edit().putString("inbox", next.toString()).apply()
-    }
     if (!canNotify(context)) return
     createChannel(context)
-    val intent = Intent(context, MainActivity::class.java).putExtra("open_notifications", true)
+    val section = when (title) { "Class reminder" -> 1; "Study reminder" -> 2; else -> 0 }
+    val intent = Intent(context, MainActivity::class.java).putExtra("open_planner", section)
         .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     val id = java.util.UUID.randomUUID().hashCode()
     val tap = PendingIntent.getActivity(context, id, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
@@ -145,59 +140,29 @@ internal fun NotificationSettings(planner: PlannerData) {
             permission.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else notice = "Enable Campus OS notifications in Android settings."
     }
-    Heading("Notifications")
-    Copy("Choose which updates you want to receive.")
-    Panel {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) { Heading("Study reminders"); Copy("Around 9 AM on saved study dates.") }
-            Switch(checked = reminders, onCheckedChange = {
-                if (it) request("reminders") else {
-                    reminders = false; p.edit().putBoolean("reminders", false).apply()
-                    scheduleStudyReminders(context, planner.sessions)
-                }
-            })
+    ReminderCard("Class reminders", "Get an alert before recurring classes.",
+        androidx.compose.material.icons.Icons.Default.DateRange, classes) {
+        if (it) request("classes") else {
+            classes = false; p.edit().putBoolean("class_reminders", false).apply()
+            scheduleClassReminders(context, planner.classes)
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) { Heading("Class reminders"); Copy("Get an alert before recurring classes.") }
-            Switch(checked = classes, onCheckedChange = {
-                if (it) request("classes") else {
-                    classes = false; p.edit().putBoolean("class_reminders", false).apply()
-                    scheduleClassReminders(context, planner.classes)
-                }
-            })
+    }
+    if (classes) ReminderTiming(lead, precise, onLead = { n ->
+        lead = n
+        p.edit().putInt("class_lead", n).apply()
+        scheduleClassReminders(context, planner.classes)
+    }, onPrecise = {
+        val intent = android.content.Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+            android.net.Uri.parse("package:" + context.packageName))
+        runCatching { context.startActivity(intent) }.onFailure { notice = "Open Alarms & reminders in Android settings." }
+    })
+    ReminderCard("Study reminders", "Around 9 AM on saved study dates.",
+        androidx.compose.material.icons.Icons.Default.Star, reminders) {
+        if (it) request("reminders") else {
+            reminders = false; p.edit().putBoolean("reminders", false).apply()
+            scheduleStudyReminders(context, planner.sessions)
         }
-        if (classes) {
-            Copy("Remind me before class")
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                listOf(5, 10, 15, 30).forEach { n ->
-                    FilterChip(selected = lead == n, onClick = {
-                        lead = n
-                        p.edit().putInt("class_lead", n).apply()
-                        scheduleClassReminders(context, planner.classes)
-                    }, label = { Text("$n min") })
-                }
-            }
-            Copy(if (precise) "Precise timing is available." else "Android may delay reminders. Precise timing is optional.")
-            if (!precise && android.os.Build.VERSION.SDK_INT >= 31) {
-                OutlinedButton(onClick = {
-                    val intent = android.content.Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
-                        android.net.Uri.parse("package:" + context.packageName))
-                    runCatching { context.startActivity(intent) }.onFailure { notice = "Open Alarms & reminders in Android settings." }
-                }) { Text("Allow precise timing") }
-            }
-        }
-        OutlinedButton(onClick = {
-            if (canNotify(context)) { scheduleReminderTest(context); notice = "Background test scheduled in about one minute." }
-            else request("background")
-        }) { Text("Test background reminder") }
-        OutlinedButton(onClick = { request("test") }) { Text("Send test notification") }
     }
     if (notice.isNotBlank()) Copy(notice)
-    Heading("Notification inbox")
-    val inbox = remember(revision, notice) { runCatching { JSONArray(p.getString("inbox", "[]")) }.getOrElse { JSONArray() } }
-    if (inbox.length() == 0) Copy("No saved notifications yet.")
-    for (i in 0 until inbox.length()) {
-        val item = inbox.getJSONObject(i)
-        Panel { Heading(item.optString("title")); Copy(item.optString("body")) }
-    }
+    ReminderExtras(onTest = { request("background") }, onImmediateTest = { request("test") })
 }

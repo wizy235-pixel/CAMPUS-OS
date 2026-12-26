@@ -3,15 +3,9 @@ import { Icon } from '../../components/ui/Icon';
 import './native-announcement.css';
 
 export function NativeAnnouncement() {
-  const [dismissed, setDismissed] = useState(() => {
-    try { return localStorage.getItem('campus-native-announcement-v1') === 'dismissed'; }
-    catch { return false; }
-  });
+  const [dismissed, setDismissed] = useState(false);
   if (dismissed) return null;
-  function dismiss() {
-    setDismissed(true);
-    try { localStorage.setItem('campus-native-announcement-v1', 'dismissed'); } catch { /* Session dismissal still works. */ }
-  }
+  function dismiss() { setDismissed(true); }
   return <aside className="native-announcement" aria-label="Campus OS Android announcement">
     <div className="native-art" aria-hidden="true">
       <span className="native-orbit native-orbit-one" /><span className="native-orbit native-orbit-two" />
