@@ -1,0 +1,33 @@
+.profile-backdrop {
+  position: relative; isolation: isolate; overflow: hidden; border-radius: 24px;
+  background: #101d32; color: #f1f5ff;
+}
+.profile-backdrop::before {
+  content: ""; position: absolute; inset: -25%; z-index: -1; opacity: .75;
+  background: radial-gradient(ellipse at 20% 30%,#285991,transparent 50%), radial-gradient(ellipse at 85% 70%,#253c78,transparent 55%);
+}
+.profile-backdrop.backdrop-aurora::before {
+  background: radial-gradient(ellipse at 25% 35%,#0e997e,transparent 48%),radial-gradient(ellipse at 80% 70%,#7358d7,transparent 55%);
+}
+.profile-backdrop.backdrop-ocean::before {
+  background: radial-gradient(ellipse at 20% 40%,#158db1,transparent 50%),radial-gradient(ellipse at 85% 75%,#284c9c,transparent 55%);
+}
+.backdrop-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -1; filter: brightness(.45); }
+.backdrop-content .mob-profile-hero { background: transparent; border-color: transparent; color: inherit; }
+.backdrop-content .mob-profile-name :is(p,span) { color: #d4e2f6; }
+.backdrop-customize, .backdrop-options button, .backdrop-upload {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px;
+  padding: 8px 12px; border: 1px solid rgba(200,220,255,.2); border-radius: 13px;
+  background: rgba(15,26,45,.75); color: #e2ecff; font-size: 14px;
+}
+.backdrop-customize { margin: 0 18px 16px; }
+.backdrop-options { display: grid; gap: 10px; padding: 16px 18px; border-top: 1px solid #ffffff30; background: #101c30; }
+.backdrop-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.backdrop-presets button[aria-pressed=true] { border-color: #a8caff; }
+.backdrop-upload { position: relative; }
+.backdrop-upload input { position: absolute; inset: 0; width: 100%; opacity: 0; }
+.backdrop-upload:focus-within { outline: 2px solid #a8caff; }
+@media (prefers-reduced-motion: no-preference) {
+  .profile-backdrop:not(.backdrop-photo)::before { animation: backdrop-drift 12s ease-in-out infinite alternate; }
+  @keyframes backdrop-drift { from { transform: translate(-5%,0) rotate(-5deg); } to { transform: translate(5%,4%) rotate(5deg); } }
+}

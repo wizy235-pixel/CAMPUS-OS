@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { campusApi } from '../../lib/api';
+import { MobileGuide } from '../ui/MobileGuide';
 import type { ReactNode } from 'react';
 import { Icon } from '../ui/Icon';
 import type { IconName } from '../ui/Icon';
@@ -97,7 +98,7 @@ export function AppShell({
   }, []);
   const [moreOpen, setMoreOpen] = useState(false);
   const [onboardingStep, setOnboardingStep] = useState<number | null>(null);
-  const [onboardingRect, setOnboardingRect] = useState({ top: 0, left: 0, width: 0, height: 0 });
+
   const [reminderClock, setReminderClock] = useState(() => Date.now());
   const searchInput = useRef<HTMLInputElement>(null);
   const notificationControl = useRef<HTMLDivElement>(null);
@@ -253,54 +254,17 @@ export function AppShell({
       : []),
   ].slice(0, 5);
 
-  const onboardingSteps = [
-    {
-      title: 'Find anything quickly',
-      copy: 'Tap search, then type a course, assignment, class or note.',
-      selector: '.mobile-search-trigger',
-      section: null,
-    },
-    {
-      title: 'Move around with confidence',
-      copy: 'Use the bottom bar for Home, Planner and CGPA. More opens courses, notes and your account.',
-      selector: '.mobile-bottom-nav',
-      section: null,
-    },
-    {
-      title: 'Your account is easy to reach',
-      copy: 'Open More to find your courses, study notes, profile and settings.',
-      selector: '.mobile-more-button',
-      section: null,
-    },
-  ] as const;
-
   useEffect(() => {
-    if (!window.matchMedia('(max-width: 720px)').matches) return;
-    if (window.localStorage.getItem('campusos-mobile-tour-v2-complete') === 'true') return;
-    const timer = window.setTimeout(() => setOnboardingStep(0), 900);
-    return () => window.clearTimeout(timer);
+    const mobile = window.matchMedia('(max-width: 720px)');
+    const start = () => { if (mobile.matches) setOnboardingStep(0); };
+    const timer = mobile.matches && !localStorage.getItem('campusos-guide-v3') ? window.setTimeout(start, 600) : undefined;
+    window.addEventListener('campus-replay-guide', start);
+    return () => { window.clearTimeout(timer); window.removeEventListener('campus-replay-guide', start); };
   }, []);
-
-  useEffect(() => {
-    if (onboardingStep === null) return;
-    const step = onboardingSteps[onboardingStep];
-    if (step.section) onNavigate(step.section);
-
-    const timer = window.setTimeout(() => {
-      const target = document.querySelector<HTMLElement>(step.selector);
-      if (!target) return;
-      const rect = target.getBoundingClientRect();
-      setOnboardingRect({
-        top: rect.top,
-        left: rect.left,
-        width: rect.width,
-        height: rect.height,
-      });
-
-    }, 180);
-
-    return () => window.clearTimeout(timer);
-  }, [onboardingStep]);
+  function closeGuide() {
+    localStorage.setItem('campusos-guide-v3', 'done');
+    setOnboardingStep(null);
+  }
 
   return (
     <div className={`app-frame ${compactMode ? 'compact-mode' : ''} ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
@@ -445,6 +409,13 @@ export function AppShell({
               />
               <kbd>/</kbd>
             </label>
+            {mobileSearchExpanded && !search.trim() && <div className="search-results mobile-search-suggestions">
+              <p>Quick navigation</p>
+              {([{ section: 'courses', label: 'My courses' }, { section: 'planner', label: 'Planner' }, { section: 'notes', label: 'Study notes' }] as const).map((item) =>
+                <button type="button" className="search-result" key={item.section} onClick={() => navigate(item.section)}>
+                  <Icon name="arrow" size={18} /> {item.label}
+                </button>)}
+            </div>}
             {searchOpen && search.trim() && (
               <div className="search-results">
                 {matches.length ? (
@@ -640,73 +611,7 @@ export function AppShell({
           </section>
         </div>
       )}
-      {onboardingStep !== null && (
-        <div className="mobile-onboarding" role="dialog" aria-modal="true" aria-label="CampusOS mobile tour">
-          <div
-            className="mobile-onboarding-highlight"
-            style={{
-              top: onboardingRect.top - 7,
-              left: onboardingRect.left - 7,
-              width: onboardingRect.width + 14,
-              height: onboardingRect.height + 14,
-            }}
-          />
-          <div
-            data-step={onboardingStep}
-            className={`mobile-onboarding-tooltip ${
-              onboardingRect.top > window.innerHeight * 0.58 ? 'mobile-onboarding-tooltip-above' : ''
-            }`}
-            style={
-              onboardingRect.top > window.innerHeight * 0.58
-                ? {
-                    left: '16px',
-                    right: '16px',
-                    bottom: 'auto',
-                    top: Math.max(92, onboardingRect.top - 168),
-                  }
-                : {
-                    left: '16px',
-                    right: '16px',
-                    top: Math.min(window.innerHeight - 190, onboardingRect.top + onboardingRect.height + 18),
-                  }
-            }
-          >
-            <div className="mobile-onboarding-progress">
-              {onboardingSteps.map((_, index) => (
-                <span className={index <= onboardingStep ? 'active' : ''} key={index} />
-              ))}
-            </div>
-            <strong>{onboardingSteps[onboardingStep].title}</strong>
-            <p>{onboardingSteps[onboardingStep].copy}</p>
-            <div className="mobile-onboarding-actions">
-              <button
-                type="button"
-                className="text-link"
-                onClick={() => {
-                  window.localStorage.setItem('campusos-mobile-tour-v2-complete', 'true');
-                  setOnboardingStep(null);
-                }}
-              >
-                Skip
-              </button>
-              <button
-                type="button"
-                className="button button-primary"
-                onClick={() => {
-                  if (onboardingStep >= onboardingSteps.length - 1) {
-                    window.localStorage.setItem('campusos-mobile-tour-v2-complete', 'true');
-                    setOnboardingStep(null);
-                  } else {
-                    setOnboardingStep(onboardingStep + 1);
-                  }
-                }}
-              >
-                {onboardingStep >= onboardingSteps.length - 1 ? 'Done' : 'Next'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {onboardingStep !== null && <MobileGuide onClose={closeGuide} />}
     </div>
   );
 }

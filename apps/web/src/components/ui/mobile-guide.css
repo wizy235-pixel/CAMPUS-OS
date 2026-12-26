@@ -1,0 +1,35 @@
+.mobile-guide {
+  box-sizing: border-box; position: fixed; inset: 0; margin: auto; width: min(360px,calc(100% - 32px));
+  max-height: calc(100dvh - 32px); overflow: auto; padding: 0; border: 1px solid var(--m-line);
+  border-radius: 26px; color: var(--m-text); background: var(--m-surface);
+}
+.mobile-guide::backdrop { background: rgba(4,10,22,.55); backdrop-filter: blur(8px); }
+.guide-content { display: grid; gap: 14px; padding: 22px; }
+.guide-top, .guide-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.guide-top span { font-size: 12px; font-weight: 700; letter-spacing: .08em; color: var(--m-secondary); }
+.guide-top button, .guide-actions button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 44px; min-width: 44px;
+  border: 0; border-radius: 14px; background: transparent; color: var(--m-accent); font-size: 15px; font-weight: 650;
+}
+.guide-illustration { display: flex; align-items: center; gap: 12px; padding: 16px; border-radius: 18px;
+  color: var(--m-accent); background: linear-gradient(120deg,var(--m-raised),var(--m-surface)); }
+.guide-content :is(h2,p) { margin: 0; }
+.guide-content h2 { font-size: 23px; line-height: 1.25; }
+.guide-content p { font-size: 16px; line-height: 1.5; color: var(--m-secondary); }
+.guide-progress { display: flex; gap: 5px; }
+.guide-progress i { flex: 1; height: 4px; border-radius: 4px; background: var(--m-line); }
+.guide-progress i.current { background: var(--m-accent); }
+.guide-actions .guide-next { padding: 8px 14px; background: var(--m-accent); color: var(--m-bg); }
+
+@media (max-width: 720px) {
+  .app-frame .topbar:has(.mobile-search-wrap-expanded) .topbar-avatar { display: none; }
+  .app-frame .topbar:has(.mobile-search-wrap-expanded) .global-search-wrap { right: 64px; }
+  .app-frame .topbar:has(.mobile-search-wrap-expanded) .topbar-actions { margin-left: auto; }
+  .app-frame .search-results { padding: 10px; border: 1px solid var(--m-line); border-radius: 18px;
+    background: var(--m-surface); color: var(--m-text); box-shadow: 0 12px 36px #0005; }
+  .mobile-search-suggestions p { margin: 5px 8px; color: var(--m-secondary); font-size: 14px; }
+  .app-frame .search-result, .app-frame .notification-item { min-height: 48px; }
+  .app-frame .notification-popover-open { border: 1px solid var(--m-line); background: var(--m-surface); color: var(--m-text); }
+  .app-frame .notification-popover-open > strong { font-size: 20px; }
+  .app-frame .notification-item :is(span,small) { font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
+}

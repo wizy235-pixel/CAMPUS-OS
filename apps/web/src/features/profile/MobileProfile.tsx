@@ -6,6 +6,7 @@ import type { SectionId } from '../../types/app';
 import { Icon } from '../../components/ui/Icon';
 import type { IconName } from '../../components/ui/Icon';
 import './mobile-profile.css';
+import { ProfileBackdrop } from './ProfileBackdrop';
 
 type Props = {
   profile: StudentProfile; onProfileChange: (profile: ProfilePatch) => Promise<void>;
@@ -78,11 +79,13 @@ export function MobileProfile({ profile, onProfileChange, onLogout, onNavigate, 
   }
   return <div className="mob-profile">
     <header className="mob-profile-title"><p>YOUR ACCOUNT</p><h1>Student profile</h1></header>
+    <ProfileBackdrop profileId={profile.id}>
     <section className="mob-profile-hero">
       <div className="mob-profile-avatar">{photo ? <img src={campusApi.documentUrl('profile_picture', photo.uploadedAt)} alt="Profile photo" /> : initials}</div>
       <div className="mob-profile-name"><h2>{profile.name}</h2><p>{profile.program || 'Program not added'}</p><span>{profile.university || 'University not added'}</span></div>
 
     </section>
+    </ProfileBackdrop>
     {message && <p className="mob-profile-notice" role="status">{message}</p>}
     {section('identity', 'profile', [['Full name', profile.name], ['Email', profile.email], ['Student ID', profile.studentId]])}
     {section('academics', 'progress', [['University', profile.university], ['Program', profile.program], ['Study year', profile.year], ['Faculty', profile.faculty], ['Department', profile.department], ['Academic level', profile.academicLevel]])}

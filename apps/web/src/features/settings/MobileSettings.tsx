@@ -35,6 +35,7 @@ export function MobileSettings({ preferences, onPreferencesChange, themeMode, on
   return <div className="phone-settings">
     <header><p>YOUR WORKSPACE</p><h1>Settings</h1></header>
     {error && <p className="ps-error" role="alert">{error}</p>}
+    <button className="ps-contact" type="button" onClick={() => window.dispatchEvent(new Event('campus-replay-guide'))}>Replay mobile guide</button>
     <details className="ps-card">
       <summary className="ps-heading"><span className="ps-icon"><Icon name="sparkle" size={22} /></span><h2>Appearance</h2><span className="ps-chevron"><Icon name="chevronRight" size={19} /></span></summary>
       <div className="ps-themes" role="group" aria-label="Color theme">
